@@ -89,6 +89,32 @@ td.gone{color:var(--mute);font-style:italic}
 #cv{position:absolute;inset:0;width:1600px;height:924px;touch-action:none;cursor:crosshair}
 .sheets span{cursor:pointer}
 .sheets span.dot::after{content:'●';color:#e67e22;font-size:8px;margin-left:5px}
+.tag{position:absolute;left:-2px;bottom:100%;margin-bottom:1px;padding:0 5px;font-size:11px;line-height:15px;color:#fff;white-space:nowrap;z-index:5;pointer-events:none}
+td.tyc{position:relative;overflow:visible}
+td.tyc .tag{left:auto;right:0;top:0;bottom:auto;margin:0}
+#sdt .tag{left:0;top:0;bottom:auto;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:13px;padding:0 3px}
+td.rxd{white-space:normal}
+.rx,.rxadd{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:0 5px;margin:1px 2px 0 0;font:inherit;font-size:12px;line-height:16px;cursor:pointer;background:var(--cell);color:var(--text)}
+.rx.mine{border-color:var(--green);background:var(--sel)}
+.rxadd{color:var(--mute);border-style:dashed}
+.rxadd:hover,.rx:hover{border-color:var(--green)}
+#ep{position:fixed;display:none;gap:2px;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.3);padding:4px;z-index:30;border-radius:6px}
+#ep button{border:0;background:transparent;font-size:20px;cursor:pointer;padding:2px 4px;border-radius:4px}
+#ep button:hover{background:var(--hdr)}
+#rb3{overflow:visible;flex-wrap:wrap;align-items:center;color:var(--text);gap:8px}
+#rb3 .pad{min-width:28px;padding:3px 0;text-align:center;font-weight:600}
+#sdmsg{font-weight:600;color:var(--green)}
+#sgrid{flex:1;overflow:auto;background:var(--cell);display:none;--cs:min(46px,calc((100vw - 44px) / 10.2))}
+#sdt{border-collapse:collapse;table-layout:fixed}
+#sdt col{width:var(--cs)}
+#sdt col:first-child{width:40px}
+#sdt td{overflow:visible;position:relative;text-align:center;padding:0}
+#sdt tr.sr td,#sdt tr.sr th{height:var(--cs)}
+#sdt td.sc{font-size:calc(var(--cs) * .52);cursor:pointer;color:#1c7ed6;line-height:1}
+#sdt td.g{color:var(--text);font-weight:700}
+#sdt td.x{color:#d62828;background:rgba(214,40,40,.14)}
+#sdt td.h{background:var(--sel)}
+#sdt td.s{outline:3px solid var(--green);outline-offset:-3px;z-index:2}
 </style>
 </head>
 <body>
@@ -101,10 +127,16 @@ td.gone{color:var(--mute);font-style:italic}
 <label>粗細 <select id="sz"><option value="2">細</option><option value="5" selected>中</option><option value="10">粗</option><option value="18">特粗</option></select></label>
 <button class="tb" id="newc">🗎 新畫版</button>
 </div>
+<div class="ribbon" id="rb3" style="display:none">
+<span id="sdpad"></span>
+<select id="sdlv"><option value="easy">簡單</option><option value="normal">普通</option><option value="hard">困難</option></select>
+<button class="tb" id="sdnew">🗎 新遊戲</button><span id="sdmsg"></span>
+</div>
 <div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
 <div id="grid"><table id="t"></table></div>
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
-<div class="sheets"><span class="on" id="tab1">工作表1</span><span id="tab2">工作表2</span><span>+</span></div>
+<div id="sgrid"><table id="sdt"></table></div>
+<div class="sheets"><span class="on" id="tab1">工作表1</span><span id="tab2">工作表2</span><span id="tab3">工作表3</span><span>+</span></div>
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
@@ -127,12 +159,33 @@ let me='',msgs=[];
 function slug(s){return 'r'+[...s.toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)).join('').slice(0,46)}
 function hm(ts){const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 
+const COLORS=['#e8590c','#7048e8','#1c7ed6','#d6336c','#2b8a3e','#0c8599','#c92a2a','#862e9c'];
+const col=ci=>COLORS[(ci|0)%COLORS.length];
+const EMOJIS=['👍','❤️','😂','😮','😢','🎉','🙏','👀'];
+let myId=0,peers=new Map();
+const typers=new Map();
+function tx(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
+
 function thumb(m){
   if(!m.el){const i=new Image();i.src=m.img;i.className='th';i.alt='照片';i.onclick=()=>openViewer(m);m.el=i}
   return m.el;
 }
-function render(){
-  const t=$('t'),n=Math.max(60,msgs.length+20);
+function rxCell(td,m){
+  td.classList.add('rxd');
+  for(const [e,s] of Object.entries(m.rx||{})){
+    const b=document.createElement('button');b.className='rx'+(s.has(myId)?' mine':'');
+    b.textContent=e+' '+s.size;b.title=[...s.values()].join('、');
+    b.onclick=()=>tx({rx:{id:m.id,e,on:!s.has(myId)}});
+    td.appendChild(b);
+  }
+  const a=document.createElement('button');a.className='rxadd';a.textContent='☺+';a.title='加表情';
+  a.onclick=ev=>{ev.stopPropagation();openEp(a,m)};
+  td.appendChild(a);
+}
+function render(keep){
+  const t=$('t'),g=$('grid'),sv=g.scrollTop,n=Math.max(60,msgs.length+20);
+  const tyr=new Map();let k=0;
+  [...typers.entries()].sort((x,y)=>x[1].t-y[1].t).forEach(([id])=>{const p=peers.get(id);if(p)tyr.set(msgs.length+k++,p)});
   t.textContent='';
   const cg=document.createElement('colgroup');
   [40,...W].forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});
@@ -153,10 +206,17 @@ function render(){
         if(j===0)td.textContent=m.time;
         if(j===1){td.textContent=m.n;if(m.me)td.className='me'}
         if(j===2&&m.kind!=='img'){td.className='msg';const s=document.createElement('span');s.textContent=m.t;td.appendChild(s)}
-        if(j===3&&m.kind==='img'){
-          if(m.deleted){td.className='gone';td.textContent='（照片已刪除）'}
-          else{td.className='ph';td.appendChild(thumb(m))}
+        if(j===3){
+          if(m.kind==='img'){
+            if(m.deleted){td.className='gone';td.textContent='（照片已刪除）'}
+            else{td.className='ph';td.appendChild(thumb(m));rxCell(td,m)}
+          }else rxCell(td,m);
         }
+      }else if(j===2&&tyr.has(i)){
+        const p=tyr.get(i);
+        td.className='tyc';td.style.outline='2px solid '+col(p.ci);td.style.outlineOffset='-1px';
+        const tg=document.createElement('span');tg.className='tag';tg.style.background=col(p.ci);tg.textContent=p.n;
+        td.appendChild(tg);
       }
       tr.appendChild(td);
     }
@@ -165,21 +225,63 @@ function render(){
   }
   t.appendChild(tb);
   $('nb').textContent='C'+(msgs.length+1);
-  const g=$('grid'),last=tb.children[msgs.length-1];
-  if(last)g.scrollTop=Math.max(0,last.offsetTop-g.clientHeight+last.offsetHeight+60);
+  if(keep)g.scrollTop=sv;
+  else{const last=tb.children[msgs.length-1];if(last)g.scrollTop=Math.max(0,last.offsetTop-g.clientHeight+last.offsetHeight+60)}
 }
 function add(d,isMe){
   if(!d||typeof d.n!=='string'||typeof d.t!=='string')return;
-  if(sheet===2&&!isMe)$('tab1').classList.add('dot');
-  msgs.push({kind:'txt',n:d.n.slice(0,20),t:d.t.slice(0,500),time:hm(Date.now()),me:isMe});
+  if(sheet!==1&&!isMe)$('tab1').classList.add('dot');
+  msgs.push({kind:'txt',id:String(d.id||''),n:d.n.slice(0,20),t:d.t.slice(0,500),time:hm(Date.now()),me:isMe,rx:{}});
   render();
 }
 function addImg(d,isMe){
   if(typeof d.d!=='string'||!d.d.startsWith('data:image/jpeg;base64,'))return;
-  if(sheet===2&&!isMe)$('tab1').classList.add('dot');
-  msgs.push({kind:'img',id:String(d.id),n:String(d.n).slice(0,20),img:d.d,time:hm(Date.now()),me:isMe});
+  if(sheet!==1&&!isMe)$('tab1').classList.add('dot');
+  msgs.push({kind:'img',id:String(d.id),n:String(d.n).slice(0,20),img:d.d,time:hm(Date.now()),me:isMe,rx:{}});
   render();
 }
+function applyRx(d){
+  const m=msgs.find(x=>x.id===String(d.id));
+  if(!m||!EMOJIS.includes(d.e))return;
+  const s=m.rx[d.e]||(m.rx[d.e]=new Map());
+  if(d.on)s.set(d.u,String(d.n).slice(0,20));else s.delete(d.u);
+  if(!s.size)delete m.rx[d.e];
+  render(true);
+}
+/* 正在輸入 */
+function dropTyper(id){const e=typers.get(id);if(e){clearTimeout(e.timer);typers.delete(id)}}
+function setTyper(id,on){
+  const e=typers.get(id);
+  if(!on){if(e){dropTyper(id);render(true)}return}
+  if(e){clearTimeout(e.timer);e.timer=setTimeout(()=>{dropTyper(id);render(true)},5000);return}
+  typers.set(id,{t:Date.now(),timer:setTimeout(()=>{dropTyper(id);render(true)},5000)});
+  render(true);
+}
+let tyOn=false,lastTy=0;
+$('inp').addEventListener('input',()=>{
+  const has=$('inp').value.trim().length>0,now=Date.now();
+  if(has&&(!tyOn||now-lastTy>2500)){tx({ty:1});tyOn=true;lastTy=now}
+  else if(!has&&tyOn){tx({ty:0});tyOn=false}
+});
+/* 表情選擇 */
+const ep=document.createElement('div');ep.id='ep';
+let epMsg=null;
+EMOJIS.forEach(e=>{
+  const b=document.createElement('button');b.textContent=e;
+  b.onclick=()=>{const m=epMsg;if(m){const s=m.rx[e];tx({rx:{id:m.id,e,on:!(s&&s.has(myId))}})}closeEp()};
+  ep.appendChild(b);
+});
+document.body.appendChild(ep);
+function openEp(btn,m){
+  epMsg=m;ep.style.display='flex';
+  const r=btn.getBoundingClientRect(),w=ep.offsetWidth,hh=ep.offsetHeight;
+  ep.style.left=Math.max(4,Math.min(innerWidth-w-4,r.left))+'px';
+  ep.style.top=(r.bottom+4+hh>innerHeight?r.top-hh-4:r.bottom+4)+'px';
+}
+function closeEp(){epMsg=null;ep.style.display='none'}
+document.addEventListener('click',e=>{if(!ep.contains(e.target))closeEp()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEp()});
+
 function delImg(id){
   const m=msgs.find(x=>x.kind==='img'&&x.id===id);
   if(!m)return;
@@ -236,16 +338,21 @@ function connect(){
   };
   ws.onmessage=e=>{
     let d;try{d=JSON.parse(e.data)}catch{return}
-    if(d.type==='msg')add({n:String(d.n),t:String(d.t)},!!d.me);
-    if(d.type==='img')addImg(d,!!d.me);
-    if(d.type==='del')delImg(String(d.id));
-    if(d.type==='st'&&d.st)drawSeg(d.st.c,d.st.w,d.st.e,d.st.p);
-    if(d.type==='sync'){cx.clearRect(0,0,cv.width,cv.height);(d.st||[]).forEach(s=>drawSeg(s.c,s.w,s.e,s.p))}
-    if(d.type==='clear')cx.clearRect(0,0,cv.width,cv.height);
-    if(d.type==='peers'&&Array.isArray(d.names)){
-      const names=d.names.map(x=>String(x).slice(0,20));
-      $('st').textContent='房間 '+rc+' · 在線 '+names.length+' 人';
-      $('who').textContent=names.join('、');
+    switch(d.type){
+      case 'hi':myId=d.id;break;
+      case 'msg':dropTyper(d.u);add({id:d.id,n:String(d.n),t:String(d.t)},!!d.me);break;
+      case 'img':dropTyper(d.u);addImg(d,!!d.me);break;
+      case 'del':delImg(String(d.id));break;
+      case 'rx':applyRx(d);break;
+      case 'ty':setTyper(d.id,!!d.on);break;
+      case 'st':if(d.st)drawSeg(d.st.c,d.st.w,d.st.e,d.st.p);break;
+      case 'sync':cx.clearRect(0,0,cv.width,cv.height);(d.st||[]).forEach(s=>drawSeg(s.c,s.w,s.e,s.p));break;
+      case 'clear':cx.clearRect(0,0,cv.width,cv.height);break;
+      case 'peers':onPeers(d.peers);break;
+      case 'sdsync':sdLoad(d);break;
+      case 'sd':sdSet(d.i,d.v);break;
+      case 'sdwin':sdWin(d.n);break;
+      case 'sel':sdPeerSel(d.id,d.i);break;
     }
   };
   ws.onclose=()=>{
@@ -269,6 +376,7 @@ $('inp').addEventListener('keydown',e=>{
   if(!v)return;
   $('inp').value='';
   ws.send(JSON.stringify({t:v.slice(0,500)}));
+  tyOn=false;
 });
 /* ---- 工作表2：共同塗鴉 ---- */
 let sheet=1;
@@ -361,13 +469,115 @@ function showSheet(n){
   $('fbar').style.display=n===1?'':'none';
   $('rb1').style.display=n===1?'':'none';
   $('rb2').style.display=n===2?'flex':'none';
+  $('rb3').style.display=n===3?'flex':'none';
   $('dgrid').style.display=n===2?'block':'none';
-  $('tab1').classList.toggle('on',n===1);$('tab2').classList.toggle('on',n===2);
-  if(n===1){$('tab1').classList.remove('dot');render();if(!$('inp').disabled)$('inp').focus()}else fit();
+  $('sgrid').style.display=n===3?'block':'none';
+  [1,2,3].forEach(k=>$('tab'+k).classList.toggle('on',n===k));
+  if(n===1){$('tab1').classList.remove('dot');render();if(!$('inp').disabled)$('inp').focus()}
+  else if(n===2)fit();
+  tx({sel:n===3?sel:-1});
 }
 $('tab1').onclick=()=>showSheet(1);
 $('tab2').onclick=()=>showSheet(2);
+$('tab3').onclick=()=>showSheet(3);
 addEventListener('resize',()=>{if(sheet===2)fit()});
+
+/* ---- 工作表3：共同數獨 ---- */
+let sd=null,sel=-1,sdWon=false,sdWinner='';
+const sdTd=[],peerSel=new Map();
+(function(){
+  const t=$('sdt'),cg=document.createElement('colgroup');
+  for(let c=0;c<15;c++)cg.appendChild(document.createElement('col'));
+  t.appendChild(cg);
+  const th=document.createElement('thead'),hr=document.createElement('tr');
+  hr.appendChild(document.createElement('th'));
+  for(let c=0;c<14;c++){const x=document.createElement('th');x.textContent=String.fromCharCode(65+c);hr.appendChild(x)}
+  th.appendChild(hr);t.appendChild(th);
+  const tb=document.createElement('tbody');
+  for(let r=0;r<26;r++){
+    const tr=document.createElement('tr'),h=document.createElement('th');
+    h.textContent=r+1;tr.appendChild(h);
+    const inB=r>=2&&r<=10;if(inB)tr.className='sr';
+    for(let c=0;c<14;c++){
+      const td=document.createElement('td');
+      if(inB&&c>=1&&c<=9){
+        const br=r-2,bc=c-1,i=br*9+bc;
+        td.className='sc';td.dataset.i=i;sdTd[i]=td;
+        if(bc%3===0)td.style.borderLeft='2px solid var(--text)';
+        if(bc===8)td.style.borderRight='2px solid var(--text)';
+        if(br%3===0)td.style.borderTop='2px solid var(--text)';
+        if(br===8)td.style.borderBottom='2px solid var(--text)';
+      }
+      tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  t.appendChild(tb);
+  t.addEventListener('click',e=>{const td=e.target.closest('td.sc');if(td)selectCell(+td.dataset.i)});
+  const pad=$('sdpad');
+  for(let v=1;v<=10;v++){
+    const b=document.createElement('button');b.className='tb pad';b.textContent=v<10?v:'⌫';
+    b.onclick=()=>setVal(v<10?v:0);pad.appendChild(b);
+  }
+})();
+function paintSd(){
+  const cells=sd?sd.cells:Array(81).fill(0),puz=sd?sd.puz:'0'.repeat(81),bad=new Set();
+  for(let i=0;i<81;i++){
+    const v=cells[i];if(!v)continue;const r=(i/9)|0,c=i%9;
+    for(let j=0;j<81;j++){
+      if(j===i||cells[j]!==v)continue;
+      const r2=(j/9)|0,c2=j%9;
+      if(r===r2||c===c2||(((r/3)|0)===((r2/3)|0)&&((c/3)|0)===((c2/3)|0))){bad.add(i);break}
+    }
+  }
+  const sv=sel>=0?cells[sel]:0;let filled=0;
+  for(let i=0;i<81;i++){
+    const td=sdTd[i],v=cells[i];if(v)filled++;
+    td.textContent=v||'';td.style.boxShadow='';
+    td.className='sc'+(puz[i]!=='0'?' g':'')+(bad.has(i)?' x':'')+(sv&&v===sv&&i!==sel?' h':'')+(i===sel?' s':'');
+  }
+  for(const [id,p] of peerSel){
+    const pr=peers.get(id);if(!pr||p<0||!sdTd[p])continue;
+    const td=sdTd[p];td.style.boxShadow='inset 0 0 0 3px '+col(pr.ci);
+    const tg=document.createElement('span');tg.className='tag';tg.style.background=col(pr.ci);tg.textContent=pr.n;td.appendChild(tg);
+  }
+  $('sdmsg').textContent=sdWon?'🎉 完成了！'+(sdWinner?'（'+sdWinner+' 填入最後一格）':''):(sd?'還剩 '+(81-filled)+' 格':'');
+}
+function sdLoad(d){
+  if(typeof d.puz!=='string'||d.puz.length!==81||!Array.isArray(d.cells)||d.cells.length!==81)return;
+  sd={puz:d.puz,cells:d.cells.map(Number)};sdWon=!!d.won;
+  if(d.fresh){sel=-1;peerSel.clear();sdWinner=''}
+  paintSd();
+}
+function sdSet(i,v){if(sd&&i>=0&&i<81&&v>=0&&v<=9){sd.cells[i]=v;paintSd()}}
+function sdWin(n){sdWon=true;sdWinner=String(n).slice(0,20);paintSd()}
+function sdPeerSel(id,i){if(i<0)peerSel.delete(id);else peerSel.set(id,i);paintSd()}
+function selectCell(i){sel=i;tx({sel:i});paintSd()}
+function setVal(v){if(sel<0||!sd||sdWon||sd.puz[sel]!=='0')return;tx({sd:{i:sel,v}})}
+document.addEventListener('keydown',e=>{
+  if(sheet!==3||(e.target.closest&&e.target.closest('input,select,textarea')))return;
+  if(e.key>='1'&&e.key<='9'){setVal(+e.key);e.preventDefault()}
+  else if(e.key==='0'||e.key==='Backspace'||e.key==='Delete'){setVal(0);e.preventDefault()}
+  else if(e.key.startsWith('Arrow')){
+    e.preventDefault();if(sel<0){selectCell(0);return}
+    let r=(sel/9)|0,c=sel%9;
+    if(e.key==='ArrowLeft')c=Math.max(0,c-1);if(e.key==='ArrowRight')c=Math.min(8,c+1);
+    if(e.key==='ArrowUp')r=Math.max(0,r-1);if(e.key==='ArrowDown')r=Math.min(8,r+1);
+    selectCell(r*9+c);
+  }
+});
+$('sdnew').onclick=()=>{if(ws&&ws.readyState===1&&confirm('開新遊戲？目前的進度會被取代。'))tx({sdnew:$('sdlv').value})};
+function onPeers(list){
+  if(!Array.isArray(list))return;
+  peers=new Map(list.map(p=>[p.id,{n:String(p.n).slice(0,20),ci:p.ci|0}]));
+  $('st').textContent='房間 '+rc+' · 在線 '+list.length+' 人';
+  $('who').textContent=list.map(p=>String(p.n).slice(0,20)).join('、');
+  let ch=false;
+  for(const id of [...typers.keys()])if(!peers.has(id)){dropTyper(id);ch=true}
+  for(const id of [...peerSel.keys()])if(!peers.has(id))peerSel.delete(id);
+  if(ch)render(true);
+  paintSd();
+}
 
 render();
 $('ni').focus();
