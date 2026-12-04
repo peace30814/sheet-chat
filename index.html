@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>活頁簿1 - Excel</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fff;--cell:#fff;--hdr:#f3f3f3;--line:#d4d4d4;--text:#222;--mute:#666;--green:#217346;--sel:#e8f2ec;--ribbon:#f7f7f7;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1f1f;--cell:#1f1f1f;--hdr:#2b2b2b;--line:#3d3d3d;--text:#e6e6e6;--mute:#9a9a9a;--green:#2e9e63;--sel:#22372b;--ribbon:#262626;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1f1f1f;--cell:#1f1f1f;--hdr:#2b2b2b;--line:#3d3d3d;--text:#e6e6e6;--mute:#9a9a9a;--green:#2e9e63;--sel:#22372b;--ribbon:#262626;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.3 "Segoe UI","Microsoft JhengHei","PingFang TC",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.title{background:var(--green);color:#fff;padding:6px 12px;display:flex;gap:14px;align-items:center;font-size:13px}
+.title b{font-weight:600}
+.tabs{display:flex;gap:2px;background:var(--green);padding:0 8px;color:#fff;overflow-x:auto;white-space:nowrap}
+.tabs span{padding:5px 10px;font-size:12px}
+.tabs .on{background:var(--ribbon);color:var(--green);border-radius:3px 3px 0 0}
+.ribbon{background:var(--ribbon);border-bottom:1px solid var(--line);padding:6px 10px;display:flex;gap:16px;color:var(--mute);font-size:12px;overflow-x:auto;white-space:nowrap}
+.fbar{display:flex;align-items:center;border-bottom:1px solid var(--line);background:var(--bg)}
+#nb{width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0;color:var(--text)}
+.fx{padding:0 10px;color:var(--mute);font-style:italic;font-family:serif}
+#inp{flex:1;border:0;outline:0;padding:6px 4px;background:transparent;color:var(--text);font:inherit;min-width:0}
+#grid{flex:1;overflow:auto;background:var(--cell)}
+table{border-collapse:collapse;table-layout:fixed;font-size:13px}
+th,td{border:1px solid var(--line);height:21px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+thead th{position:sticky;top:0;background:var(--hdr);color:var(--mute);font-weight:400;z-index:2}
+tbody th{position:sticky;left:0;background:var(--hdr);color:var(--mute);font-weight:400;width:40px;z-index:1}
+thead th:first-child{left:0;z-index:3;width:40px}
+td.msg{overflow:visible;position:relative}
+td.msg span{position:relative;z-index:1}
+tr.cur td{background:var(--sel)}
+tr.cur th{color:var(--green);font-weight:600}
+td.me{color:var(--green);font-weight:600}
+.status{display:flex;justify-content:space-between;gap:10px;background:var(--hdr);border-top:1px solid var(--line);padding:3px 10px;color:var(--mute);font-size:12px}
+.sheets{display:flex;background:var(--hdr);border-top:1px solid var(--line);padding:0 8px}
+.sheets span{padding:4px 14px;font-size:12px;color:var(--mute)}
+.sheets .on{background:var(--bg);color:var(--green);border-bottom:2px solid var(--green);font-weight:600}
+#login{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+.dlg{background:var(--bg);width:100%;max-width:340px;border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.dlg h3{margin:0;background:var(--green);color:#fff;font-size:13px;font-weight:600;padding:8px 12px}
+.dlg div{padding:14px 14px 4px}
+.dlg label{display:block;margin-bottom:10px;color:var(--mute);font-size:12px}
+.dlg input{display:block;width:100%;margin-top:4px;padding:7px;border:1px solid var(--line);background:var(--cell);color:var(--text);font:inherit}
+.dlg input:focus{outline:2px solid var(--green);outline-offset:-1px}
+.dlg footer{padding:8px 14px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#err{color:#c0392b;font-size:12px;flex:1}
+#btn{background:var(--green);color:#fff;border:0;padding:7px 18px;font:inherit;cursor:pointer}
+#btn:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<div class="title"><b>活頁簿1</b><span>— 已儲存</span></div>
+<div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span></div>
+<div class="ribbon"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>
+<div class="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled></div>
+<div id="grid"><table id="t"></table></div>
+<div class="sheets"><span class="on">工作表1</span><span>+</span></div>
+<div class="status"><span id="st">就緒</span><span id="who"></span></div>
+
+<div id="login"><div class="dlg">
+<h3>登入共用活頁簿</h3>
+<div>
+<label>名字<input id="ni" maxlength="20" autocomplete="off"></label>
+<label>房間號<input id="ri" maxlength="30" autocomplete="off"></label>
+</div>
+<footer><span id="err"></span><button id="btn">進入</button></footer>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const COLS=['A','B','C','D','E','F','G','H','I','J'];
+const W=[64,90,460,64,64,64,64,64,64,64];
+let me='',msgs=[];
+
+function slug(s){return 'r'+[...s.toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)).join('').slice(0,46)}
+function hm(ts){const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+
+function render(){
+  const t=$('t'),n=Math.max(60,msgs.length+20);
+  t.textContent='';
+  const cg=document.createElement('colgroup');
+  [40,...W].forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});
+  t.appendChild(cg);
+  const th=document.createElement('thead'),hr=document.createElement('tr');
+  hr.appendChild(document.createElement('th'));
+  COLS.forEach(c=>{const h=document.createElement('th');h.textContent=c;hr.appendChild(h)});
+  th.appendChild(hr);t.appendChild(th);
+  const tb=document.createElement('tbody');
+  for(let i=0;i<n;i++){
+    const tr=document.createElement('tr'),h=document.createElement('th');
+    h.textContent=i+1;tr.appendChild(h);
+    const m=msgs[i];
+    for(let j=0;j<COLS.length;j++){
+      const td=document.createElement('td');
+      if(m){
+        if(j===0)td.textContent=m.time;
+        if(j===1){td.textContent=m.n;if(m.me)td.className='me'}
+        if(j===2){td.className='msg';const s=document.createElement('span');s.textContent=m.t;td.appendChild(s)}
+      }
+      tr.appendChild(td);
+    }
+    if(i===msgs.length-1)tr.className='cur';
+    tb.appendChild(tr);
+  }
+  t.appendChild(tb);
+  $('nb').textContent='C'+(msgs.length+1);
+  const g=$('grid');g.scrollTop=Math.max(0,(msgs.length-12)*21);
+}
+
+function add(d,isMe){
+  if(!d||typeof d.n!=='string'||typeof d.t!=='string')return;
+  msgs.push({n:d.n.slice(0,20),t:d.t.slice(0,500),time:hm(Date.now()),me:isMe});
+  render();
+}
+
+let ws=null,rc='',opened=false;
+function connect(){
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  ws=new WebSocket(proto+'//'+location.host+'/ws?room='+encodeURIComponent(rc)+'&name='+encodeURIComponent(me));
+  ws.onopen=()=>{
+    opened=true;
+    $('login').style.display='none';
+    $('inp').disabled=false;$('inp').focus();
+    document.title='房間 '+rc+' - Excel';
+  };
+  ws.onmessage=e=>{
+    let d;try{d=JSON.parse(e.data)}catch{return}
+    if(d.type==='msg')add({n:String(d.n),t:String(d.t)},!!d.me);
+    if(d.type==='peers'&&Array.isArray(d.names)){
+      const names=d.names.map(x=>String(x).slice(0,20));
+      $('st').textContent='房間 '+rc+' · 在線 '+names.length+' 人';
+      $('who').textContent=names.join('、');
+    }
+  };
+  ws.onclose=()=>{
+    if(!opened){$('err').textContent='無法連線，請稍後再試。';$('btn').disabled=false;return}
+    $('inp').disabled=true;$('st').textContent='重新連線中…';
+    setTimeout(connect,2000);
+  };
+}
+function enter(){
+  const name=$('ni').value.trim();rc=$('ri').value.trim();
+  if(!name||!rc){$('err').textContent='請輸入名字和房間號';return}
+  $('btn').disabled=true;$('err').textContent='';
+  me=name;connect();
+}
+
+$('btn').onclick=enter;
+['ni','ri'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')enter()}));
+$('inp').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||!ws||ws.readyState!==1)return;
+  const v=$('inp').value.trim();
+  if(!v)return;
+  $('inp').value='';
+  ws.send(JSON.stringify({t:v.slice(0,500)}));
+});
+render();
+$('ni').focus();
+</script>
+</body>
+</html>
