@@ -48,16 +48,29 @@ td.me{color:var(--green);font-weight:600}
 #err{color:#c0392b;font-size:12px;flex:1}
 #btn{background:var(--green);color:#fff;border:0;padding:7px 18px;font:inherit;cursor:pointer}
 #btn:disabled{opacity:.5}
+tr.photo td{height:88px}
+td.ph{padding:0;text-align:center;vertical-align:middle}
+.th{width:122px;height:82px;object-fit:cover;cursor:pointer;display:block;margin:2px auto;border:1px solid var(--line)}
+td.gone{color:var(--mute);font-style:italic}
+#pic{border:0;background:transparent;font-size:16px;padding:0 12px;cursor:pointer;color:var(--text)}
+#vw{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:8;padding:16px}
+#vimg{max-width:100%;max-height:70%;object-fit:contain;background:#000}
+#vw .row{display:flex;gap:10px}
+#vw button{border:0;padding:8px 16px;font:inherit;cursor:pointer;background:#eee;color:#222}
+#vdel{background:#c0392b!important;color:#fff!important}
+#vnote{color:#ddd;font-size:12px}
 </style>
 </head>
 <body>
 <div class="title"><b>活頁簿1</b><span>— 已儲存</span></div>
 <div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span></div>
 <div class="ribbon"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>
-<div class="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled></div>
+<div class="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
 <div id="grid"><table id="t"></table></div>
 <div class="sheets"><span class="on">工作表1</span><span>+</span></div>
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
+
+<div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
 
 <div id="login"><div class="dlg">
 <h3>登入共用活頁簿</h3>
@@ -71,12 +84,16 @@ td.me{color:var(--green);font-weight:600}
 <script>
 const $=id=>document.getElementById(id);
 const COLS=['A','B','C','D','E','F','G','H','I','J'];
-const W=[64,90,460,64,64,64,64,64,64,64];
+const W=[64,90,460,130,64,64,64,64,64,64];
 let me='',msgs=[];
 
 function slug(s){return 'r'+[...s.toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)).join('').slice(0,46)}
 function hm(ts){const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 
+function thumb(m){
+  if(!m.el){const i=new Image();i.src=m.img;i.className='th';i.alt='照片';i.onclick=()=>openViewer(m);m.el=i}
+  return m.el;
+}
 function render(){
   const t=$('t'),n=Math.max(60,msgs.length+20);
   t.textContent='';
@@ -92,28 +109,81 @@ function render(){
     const tr=document.createElement('tr'),h=document.createElement('th');
     h.textContent=i+1;tr.appendChild(h);
     const m=msgs[i];
+    if(m&&m.kind==='img')tr.className='photo';
     for(let j=0;j<COLS.length;j++){
       const td=document.createElement('td');
       if(m){
         if(j===0)td.textContent=m.time;
         if(j===1){td.textContent=m.n;if(m.me)td.className='me'}
-        if(j===2){td.className='msg';const s=document.createElement('span');s.textContent=m.t;td.appendChild(s)}
+        if(j===2&&m.kind!=='img'){td.className='msg';const s=document.createElement('span');s.textContent=m.t;td.appendChild(s)}
+        if(j===3&&m.kind==='img'){
+          if(m.deleted){td.className='gone';td.textContent='（照片已刪除）'}
+          else{td.className='ph';td.appendChild(thumb(m))}
+        }
       }
       tr.appendChild(td);
     }
-    if(i===msgs.length-1)tr.className='cur';
+    if(i===msgs.length-1)tr.classList.add('cur');
     tb.appendChild(tr);
   }
   t.appendChild(tb);
   $('nb').textContent='C'+(msgs.length+1);
-  const g=$('grid');g.scrollTop=Math.max(0,(msgs.length-12)*21);
+  const g=$('grid'),last=tb.children[msgs.length-1];
+  if(last)g.scrollTop=Math.max(0,last.offsetTop-g.clientHeight+last.offsetHeight+60);
 }
-
 function add(d,isMe){
   if(!d||typeof d.n!=='string'||typeof d.t!=='string')return;
-  msgs.push({n:d.n.slice(0,20),t:d.t.slice(0,500),time:hm(Date.now()),me:isMe});
+  msgs.push({kind:'txt',n:d.n.slice(0,20),t:d.t.slice(0,500),time:hm(Date.now()),me:isMe});
   render();
 }
+function addImg(d,isMe){
+  if(typeof d.d!=='string'||!d.d.startsWith('data:image/jpeg;base64,'))return;
+  msgs.push({kind:'img',id:String(d.id),n:String(d.n).slice(0,20),img:d.d,time:hm(Date.now()),me:isMe});
+  render();
+}
+function delImg(id){
+  const m=msgs.find(x=>x.kind==='img'&&x.id===id);
+  if(!m)return;
+  m.deleted=true;m.img=null;m.el=null;
+  if(cur===m)closeViewer();
+  render();
+}
+let cur=null;
+function openViewer(m){
+  cur=m;$('vimg').src=m.img;
+  $('vnote').textContent=m.me?'這是你傳的照片：刪除後，所有人的畫面都會消失':'只會從你的畫面刪除，不影響別人';
+  $('vw').style.display='flex';
+}
+function closeViewer(){cur=null;$('vw').style.display='none';$('vimg').removeAttribute('src')}
+$('vclose').onclick=closeViewer;
+$('vw').addEventListener('click',e=>{if(e.target===$('vw'))closeViewer()});
+$('vdel').onclick=()=>{
+  const m=cur;if(!m)return;
+  if(m.me&&ws&&ws.readyState===1)ws.send(JSON.stringify({del:m.id}));
+  else delImg(m.id);
+};
+function sendFile(f){
+  if(!f||!f.type.startsWith('image/')||!ws||ws.readyState!==1)return;
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const s=Math.min(1,1280/Math.max(im.width,im.height));
+    const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    let q=.75,d=c.toDataURL('image/jpeg',q);
+    while(d.length>600000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}
+    if(d.length>690000){$('st').textContent='照片太大，無法傳送';return}
+    ws.send(JSON.stringify({img:d}));
+  };
+  im.onerror=()=>{URL.revokeObjectURL(url);$('st').textContent='無法讀取這個檔案'};
+  im.src=url;
+}
+$('pic').onclick=()=>{if(ws&&ws.readyState===1)$('file').click()};
+$('file').onchange=e=>{sendFile(e.target.files[0]);e.target.value=''};
+$('inp').addEventListener('paste',e=>{
+  for(const it of (e.clipboardData&&e.clipboardData.items)||[])
+    if(it.type.startsWith('image/')){e.preventDefault();sendFile(it.getAsFile());return}
+});
 
 let ws=null,rc='',opened=false;
 function connect(){
@@ -128,6 +198,8 @@ function connect(){
   ws.onmessage=e=>{
     let d;try{d=JSON.parse(e.data)}catch{return}
     if(d.type==='msg')add({n:String(d.n),t:String(d.t)},!!d.me);
+    if(d.type==='img')addImg(d,!!d.me);
+    if(d.type==='del')delImg(String(d.id));
     if(d.type==='peers'&&Array.isArray(d.names)){
       const names=d.names.map(x=>String(x).slice(0,20));
       $('st').textContent='房間 '+rc+' · 在線 '+names.length+' 人';
