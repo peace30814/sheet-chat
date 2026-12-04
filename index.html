@@ -149,6 +149,34 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 .xm{color:#d62828;font-weight:700;margin-left:8px;animation:xmf 1.6s ease forwards}
 @keyframes xmf{0%,62%{opacity:1}100%{opacity:0}}
 .ring{display:inline-block;width:14px;height:14px;border:3px solid #2e9e63;border-radius:50%;vertical-align:middle;margin-left:8px}
+.nt{border-top:10px solid #e03131;border-left:10px solid transparent}
+.rxbox{margin-right:10px}
+#np div{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#np #npl{margin-bottom:4px;padding-bottom:4px;border-bottom:1px dashed #b5a96a}
+#np #npl:empty{display:none}
+#shot{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:50;padding:16px}
+#shimg{max-width:100%;max-height:76%;object-fit:contain;background:#000}
+#shot .row{display:flex;gap:10px}
+#shot button{border:0;padding:8px 18px;font:inherit;cursor:pointer;background:#eee;color:#222}
+#shsend{background:var(--green)!important;color:#fff!important}
+.tb.shot{font-weight:600}
+:root{--b1:#d3e1f3;--pl:#1565c0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--b1:rgba(110,150,210,.30);--pl:#7ab8ff}}
+:root[data-theme="dark"]{--b1:rgba(110,150,210,.30);--pl:#7ab8ff}
+#sdt td.sc{cursor:pointer;color:var(--pl);font-weight:400}
+#sdt td.bb{background-color:var(--b1)}
+#sdt td.g{color:var(--text);font-weight:700;background-image:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.15))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #sdt td.g{background-image:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16))}}
+#sdt td.x{color:#d62828;font-weight:700}
+#gzt td{white-space:normal;vertical-align:middle;overflow:visible;padding:3px 6px}
+#gzt td.hd{white-space:nowrap}
+#gzt td.lb{color:var(--mute);font-size:12px}
+#gzt .mut{color:var(--mute);font-size:12px;margin-top:2px}
+#gzbz{background:#d32f2f;color:#fff;font-weight:700;font-size:16px;letter-spacing:2px;padding:8px 30px;border:0;border-radius:4px;cursor:pointer;box-shadow:0 3px 0 #8e1a1a}
+#gzbz:hover:not(:disabled){background:#e53935}
+#gzbz:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #8e1a1a}
+#gzbz:disabled{background:#b9b9b9;box-shadow:0 3px 0 #8f8f8f;cursor:not-allowed}
+#gzt td.sbn{font-size:13px}
 </style>
 </head>
 <body>
@@ -175,6 +203,8 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
+
+<div id="shot"><img id="shimg" alt=""><div class="row"><button id="shsend">傳送</button><button id="shagain">重新截圖</button><button id="shno">取消</button></div></div>
 
 <div id="login"><div class="dlg">
 <h3>登入共用活頁簿</h3>
@@ -337,38 +367,33 @@ function openEp(btn,m){
   ep.style.top=(r.bottom+4+hh>innerHeight?r.top-hh-4:r.bottom+4)+'px';
 }
 function closeEp(){epMsg=null;ep.style.display='none'}
-/* 附註（右鍵 / 長按 → 新增附註） */
-const cm=document.createElement('div');cm.id='cm';
-const cmAdd=document.createElement('div');cmAdd.textContent='新增附註';
-const cmDel=document.createElement('div');cmDel.textContent='刪除我的附註';
-cm.append(cmAdd,cmDel);document.body.appendChild(cm);
-let cmMsg=null;
-function openCm(x,y,mid){
-  const m=findMsg(mid);if(!m)return;
-  cmMsg=m;cmDel.style.display=m.notes.some(n=>n.u===myId)?'':'none';
-  cm.style.display='block';cm.style.left=Math.max(4,Math.min(x,innerWidth-150))+'px';cm.style.top=Math.max(4,Math.min(y,innerHeight-90))+'px';
-}
-function closeCm(){cm.style.display='none'}
-cmAdd.onclick=()=>{const m=cmMsg;closeCm();if(m)openNote(m)};
-cmDel.onclick=()=>{const m=cmMsg;closeCm();if(m)tx({ntd:{id:m.id}})};
+/* 附註（左鍵點訊息格 → 新增附註） */
 const np=document.createElement('div');np.id='np';np.className='note';
-np.innerHTML='<b id="npn"></b><textarea id="npt" maxlength="200"></textarea><button id="npok">確定</button><button id="npno">取消</button>';
+np.innerHTML='<div id="npl"></div><b id="npn"></b><textarea id="npt" maxlength="200" placeholder="輸入附註…"></textarea><button id="npok">確定</button><button id="npno">取消</button><button id="npdel">刪除我的附註</button>';
 document.body.appendChild(np);
 let npMsg=null;
-function openNote(m){
-  npMsg=m;$('npn').textContent=me+'：';$('npt').value='';
-  np.style.display='block';np.style.left=Math.max(8,Math.min(innerWidth-260,innerWidth/2-120))+'px';np.style.top='110px';
+function noteLines(box,m){
+  box.textContent='';
+  m.notes.forEach(n=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=n.n+'：';d.appendChild(b);d.appendChild(document.createTextNode(n.t));box.appendChild(d)});
+}
+function openNote(m,x,y){
+  hideNh();npMsg=m;noteLines($('npl'),m);
+  $('npn').textContent=me+'：';$('npt').value='';
+  $('npdel').style.display=m.notes.some(n=>n.u===myId)?'':'none';
+  np.style.display='block';
+  np.style.left=Math.max(4,Math.min(x,innerWidth-np.offsetWidth-6))+'px';
+  np.style.top=Math.max(4,Math.min(y,innerHeight-np.offsetHeight-6))+'px';
   $('npt').focus();
 }
 function closeNote(){npMsg=null;np.style.display='none'}
 $('npok').onclick=()=>{const t=$('npt').value.trim();if(t&&npMsg)tx({nt:{id:npMsg.id,t}});closeNote()};
 $('npno').onclick=closeNote;
+$('npdel').onclick=()=>{if(npMsg)tx({ntd:{id:npMsg.id}});closeNote()};
 const nh=document.createElement('div');nh.id='nh';nh.className='note';document.body.appendChild(nh);
 function showNh(td){
+  if(np.style.display==='block')return;
   const m=findMsg(td.dataset.nid);if(!m||!m.notes.length)return;
-  nh.textContent='';
-  m.notes.forEach(n=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=n.n+'：';d.appendChild(b);d.appendChild(document.createTextNode(n.t));nh.appendChild(d)});
-  nh.style.display='block';
+  noteLines(nh,m);nh.style.display='block';
   const r=td.getBoundingClientRect();
   nh.style.left=Math.max(4,Math.min(innerWidth-nh.offsetWidth-6,r.right+6))+'px';
   nh.style.top=Math.max(4,Math.min(innerHeight-nh.offsetHeight-4,r.top))+'px';
@@ -377,17 +402,18 @@ function hideNh(){nh.style.display='none'}
 const T1=$('t');
 T1.addEventListener('mouseover',e=>{const td=e.target.closest('td.hasnote');if(td)showNh(td)});
 T1.addEventListener('mouseout',e=>{const td=e.target.closest('td.hasnote');if(td&&!td.contains(e.relatedTarget))hideNh()});
-T1.addEventListener('click',e=>{const td=e.target.closest('td.hasnote');if(td&&!e.target.closest('button'))showNh(td)});
-T1.addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-mid]');if(!tr)return;e.preventDefault();openCm(e.clientX,e.clientY,tr.dataset.mid)});
-let lp=null;
-T1.addEventListener('touchstart',e=>{const tr=e.target.closest('tr[data-mid]');if(!tr)return;const t=e.touches[0];lp=setTimeout(()=>openCm(t.clientX,t.clientY,tr.dataset.mid),600)},{passive:true});
-['touchend','touchmove','touchcancel'].forEach(ev=>T1.addEventListener(ev,()=>clearTimeout(lp),{passive:true}));
+T1.addEventListener('click',e=>{
+  const td=e.target.closest('td.msg');
+  if(!td||e.target.closest('button'))return;
+  if(String(getSelection()).length)return;
+  const tr=td.closest('tr[data-mid]'),m=tr&&findMsg(tr.dataset.mid);
+  if(m)openNote(m,e.clientX,e.clientY);
+});
 document.addEventListener('click',e=>{
   if(!ep.contains(e.target))closeEp();
-  if(!cm.contains(e.target))closeCm();
   if(!e.target.closest||!e.target.closest('td.hasnote'))hideNh();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeEp();closeCm();closeNote()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeEp();closeNote()}});
 
 let cur=null;
 function openViewer(m){
@@ -461,6 +487,7 @@ function connect(){
       case 'gzw':gzWrong(d);break;
       case 'gzo':gzOk(d);break;
       case 'gzr':gzRel();break;
+      case 'gzv':gzReveal(d);break;
     }
   };
   ws.onclose=()=>{
@@ -724,37 +751,63 @@ function fillGmSel(){
 }
 paintGm();
 
-/* ---- 工作表4：猜詞 ---- */
+/* ---- 工作表4：海龜湯 ---- */
 let gz=null,gzEnd=0;
-const GZW=[40,64,110,240,320,64,64,64,64];
+const GZW=[40,46,90,330,300,24,90,110];
 (function(){
   const t=$('gzt'),cg=document.createElement('colgroup');
   GZW.forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});
   t.appendChild(cg);
   const th=document.createElement('thead'),hr=document.createElement('tr');
   hr.appendChild(document.createElement('th'));
-  for(let c=0;c<8;c++){const x=document.createElement('th');x.textContent=cn(c);hr.appendChild(x)}
+  for(let c=0;c<7;c++){const x=document.createElement('th');x.textContent=cn(c);hr.appendChild(x)}
   th.appendChild(hr);t.appendChild(th);
   const tb=document.createElement('tbody');tb.id='gzbody';t.appendChild(tb);
 })();
+function tally(n,color){
+  const w=document.createElement('span');w.style.color=color||'var(--text)';
+  const S=['M2 3H18','M10 3V17','M10 10H16','M5 10V17','M2 17H18'],NS='http://www.w3.org/2000/svg';
+  for(let g=0;g<Math.ceil(n/5);g++){
+    const k=Math.min(5,n-g*5),svg=document.createElementNS(NS,'svg');
+    svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('width','20');svg.setAttribute('height','20');
+    svg.style.marginRight='4px';svg.style.verticalAlign='middle';
+    for(let i=0;i<k;i++){
+      const p=document.createElementNS(NS,'path');p.setAttribute('d',S[i]);p.setAttribute('fill','none');
+      p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','2');p.setAttribute('stroke-linecap','round');svg.appendChild(p);
+    }
+    w.appendChild(svg);
+  }
+  return w;
+}
 function paintGz(){
   const tb=$('gzbody'),old=$('gza')?$('gza').value:'';
   tb.textContent='';
-  const NR=32,G=[];
+  const NR=34,G=[];
   for(let r=0;r<NR;r++){
     const tr=document.createElement('tr'),h=document.createElement('th');
     h.textContent=r+1;tr.appendChild(h);G[r]=[];
-    for(let c=0;c<8;c++){const td=document.createElement('td');G[r][c]=td;tr.appendChild(td)}
+    for(let c=0;c<7;c++){const td=document.createElement('td');G[r][c]=td;tr.appendChild(td)}
     tb.appendChild(tr);
   }
-  G[1][1].textContent='題目';
-  G[1][2].textContent=gz?'猜'+gz.cat+'（共 '+gz.len+' 個字）':'載入中…';
-  const bz=document.createElement('button');bz.className='tb';bz.id='gzbz';bz.textContent=gz&&gz.buzz&&gz.buzz.id===myId?'作答中':'搶答';
-  bz.disabled=!gz||gz.solved||!!gz.buzz||!ws||ws.readyState!==1;
+  const on=!!ws&&ws.readyState===1;
+  G[1][1].textContent='湯面';G[1][1].className='lb';
+  if(gz){
+    const s=document.createElement('div');s.textContent=gz.q;G[1][2].appendChild(s);
+    const m=document.createElement('div');m.className='mut';m.textContent='真相共有 '+gz.tot+' 個關鍵點';G[1][2].appendChild(m);
+  }else G[1][2].textContent='載入中…';
+  G[1][3].style.textAlign='center';
+  const bz=document.createElement('button');bz.id='gzbz';
+  bz.textContent=gz&&gz.buzz&&gz.buzz.id===myId?'作答中…':'搶答';
+  bz.disabled=!gz||gz.solved||!!gz.buzz||!on;
   bz.onclick=()=>tx({gz:{a:'buzz'}});
-  G[2][1].appendChild(bz);
-  G[2][2].textContent=!gz?'':gz.solved?'答對了！':gz.buzz?gz.buzz.n+' 搶到了！':'按「搶答」後輸入答案';
-  [['回答者',1],['答案',2],['提示',3]].forEach(([x,c])=>{G[3][c].textContent=x;G[3][c].className='hd'});
+  G[1][3].appendChild(bz);
+  G[2][1].textContent='狀態';G[2][1].className='lb';
+  G[2][2].textContent=!gz?'':gz.solved?'本題已結束':gz.buzz?gz.buzz.n+' 搶到了！':'按右邊紅色「搶答」，說出你的推理';
+  G[2][3].style.textAlign='center';
+  const rv=document.createElement('button');rv.className='tb';rv.textContent='公布真相（放棄）';
+  rv.disabled=!gz||gz.solved||!!gz.buzz||!on;rv.onclick=()=>{if(confirm('公布湯底？這題不計分。'))tx({gz:{a:'reveal'}})};
+  G[2][3].appendChild(rv);
+  [['回答者',1],['推理',2],['系統回饋',3]].forEach(([x,c])=>{G[3][c].textContent=x;G[3][c].className='hd'});
   let focusIt=false;
   (gz?gz.rows:[]).forEach((row,k)=>{
     const r=4+k;if(r>=NR)return;
@@ -762,7 +815,7 @@ function paintGz(){
     const C=G[r][2],D=G[r][3];
     if(row.st==='typing'){
       if(gz.buzz&&gz.buzz.id===myId){
-        const i=document.createElement('input');i.id='gza';i.maxLength=30;i.placeholder='輸入答案後按 Enter';i.value=old;
+        const i=document.createElement('input');i.id='gza';i.maxLength=120;i.placeholder='輸入你的推理後按 Enter';i.value=old;
         i.addEventListener('keydown',e=>{
           if(e.key!=='Enter'||e.isComposing)return;
           const v=i.value.trim();if(v)tx({gz:{a:'ans',t:v}});
@@ -774,19 +827,32 @@ function paintGz(){
       C.className='wr';C.textContent=row.a;
       const el=row.t0?(Date.now()-row.t0)/1000:99;
       if(el<1.6){const x=document.createElement('span');x.className='xm';x.textContent='✕';x.style.animationDelay='-'+el+'s';C.appendChild(x)}
-      D.textContent=row.h?'💡 '+row.h:'（沒有更多提示了）';
+      D.textContent='命中 '+row.hit+'/'+row.tot+'　'+(row.h?'💡 '+row.h:'（沒有更多提示了）');
     }else if(row.st==='ok'){
       C.textContent=row.a;const rg=document.createElement('span');rg.className='ring';C.appendChild(rg);
+      D.textContent='🎉 猜對了，劃一槓！';
+    }else if(row.st==='reveal'){
+      C.textContent=row.a;C.style.fontWeight='600';
       const nb=document.createElement('button');nb.className='tb';nb.id='gznext';nb.textContent='下一題';
-      nb.onclick=()=>tx({gz:{a:'next'}});D.appendChild(nb);
+      nb.onclick=()=>tx({gz:{a:'next'}});D.appendChild(nb);D.style.textAlign='center';
     }
+  });
+  G[1][5].textContent='計分板';G[1][5].className='hd';G[1][6].className='hd';
+  const names=new Map();
+  for(const p of peers.values())names.set(p.n,p.ci);
+  const sc=gz?gz.scores:new Map();
+  for(const n of sc.keys())if(!names.has(n))names.set(n,-1);
+  [...names.entries()].map(([n,ci])=>({n,ci,s:sc.get(n)||0})).sort((x,y)=>y.s-x.s||x.n.localeCompare(y.n)).slice(0,20).forEach((p,k)=>{
+    const r=2+k;G[r][5].textContent=p.n;G[r][5].className='sbn';
+    G[r][6].appendChild(tally(p.s,p.ci>=0?col(p.ci):null));
   });
   if(focusIt){const i=$('gza');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 setInterval(()=>{const e=$('gzcd');if(e&&gz&&gz.buzz)e.textContent='⏱ 剩 '+Math.max(0,Math.ceil((gzEnd-Date.now())/1000))+' 秒'},500);
 function gzLoad(d){
-  gz={cat:String(d.cat),len:+d.len,rows:(d.rows||[]).map(r=>({n:String(r.n).slice(0,20),a:String(r.a||'').slice(0,30),st:r.st,h:String(r.h||'').slice(0,60),t0:0})),
-    buzz:d.buzz?{id:d.buzz.id,n:String(d.buzz.n).slice(0,20)}:null,solved:!!d.solved};
+  gz={q:String(d.q).slice(0,400),tot:+d.tot,
+    rows:(d.rows||[]).map(r=>({n:String(r.n).slice(0,20),a:String(r.a||'').slice(0,400),st:r.st,h:String(r.h||'').slice(0,80),hit:r.hit|0,tot:r.tot|0,t0:0})),
+    buzz:d.buzz?{id:d.buzz.id,n:String(d.buzz.n).slice(0,20)}:null,solved:!!d.solved,scores:new Map(Object.entries(d.scores||{}))};
   if(d.buzz)gzEnd=Date.now()+d.buzz.ms;
   paintGz();
 }
@@ -797,12 +863,19 @@ function gzBuzz(d){
 }
 function gzWrong(d){
   if(!gz||!gz.rows.length)return;
-  const r=gz.rows[gz.rows.length-1];r.st='wrong';r.a=String(d.a).slice(0,30);r.h=String(d.h||'').slice(0,60);r.t0=Date.now();
+  const r=gz.rows[gz.rows.length-1];
+  r.st='wrong';r.a=String(d.a).slice(0,120);r.h=String(d.h||'').slice(0,80);r.hit=d.hit|0;r.tot=d.tot|0;r.t0=Date.now();
   gz.buzz=null;paintGz();
 }
 function gzOk(d){
   if(!gz||!gz.rows.length)return;
-  const r=gz.rows[gz.rows.length-1];r.st='ok';r.a=String(d.a).slice(0,30);gz.buzz=null;gz.solved=true;paintGz();
+  const r=gz.rows[gz.rows.length-1];r.st='ok';r.a=String(d.a).slice(0,120);
+  gz.rows.push({n:'湯底',a:String(d.truth).slice(0,400),st:'reveal',h:'',t0:0});
+  gz.scores=new Map(Object.entries(d.scores||{}));gz.buzz=null;gz.solved=true;paintGz();
+}
+function gzReveal(d){
+  if(!gz)return;
+  gz.rows.push({n:'湯底',a:String(d.truth).slice(0,400),st:'reveal',h:'',t0:0});gz.solved=true;paintGz();
 }
 function gzRel(){
   if(!gz)return;
@@ -820,7 +893,42 @@ function onPeers(list){
   for(const id of [...peerSel.keys()])if(!peers.has(id))peerSel.delete(id);
   if(ch)render(true);
   paintSd();fillGmSel();
+  if(sheet===4)paintGz();
 }
+
+/* ---- 截圖（✂） ---- */
+let shotData=null;
+function jpg(c0){
+  for(const mx of [1280,1024,800]){
+    const s=Math.min(1,mx/Math.max(c0.width,c0.height));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(c0.width*s));c.height=Math.max(1,Math.round(c0.height*s));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(c0,0,0,c.width,c.height);
+    for(let q=.8;q>=.39;q-=.1){const d=c.toDataURL('image/jpeg',q);if(d.length<=690000)return d}
+  }
+  return null;
+}
+function showShot(d){shotData=d;$('shimg').src=d;$('shot').style.display='flex'}
+function closeShot(){shotData=null;$('shot').style.display='none';$('shimg').removeAttribute('src')}
+async function shot(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){alert('這個瀏覽器不支援截圖（手機通常不支援），請改用電腦版瀏覽器。');return}
+  if(!ws||ws.readyState!==1){alert('還沒連上房間，無法傳送截圖');return}
+  let stream;
+  try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})}catch(e){return}
+  try{
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=stream;
+    await v.play();await new Promise(r=>setTimeout(r,400));
+    const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+    const d=jpg(c);
+    if(d)showShot(d);else alert('截圖太大，無法傳送');
+  }finally{stream.getTracks().forEach(t=>t.stop())}
+}
+$('shsend').onclick=()=>{if(shotData){tx({img:shotData});$('st').textContent='已傳送截圖'}closeShot()};
+$('shno').onclick=closeShot;
+$('shagain').onclick=()=>{closeShot();shot()};
+['rb1','rb2','rb3'].forEach(id=>{
+  const b=document.createElement('button');b.className='tb shot';b.textContent='✂ 截圖';b.title='截取螢幕畫面並傳送';b.onclick=shot;
+  $(id).insertBefore(b,$(id).firstChild);
+});
 
 render();
 $('ni').focus();
