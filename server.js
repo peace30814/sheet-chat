@@ -131,10 +131,12 @@ function gzRelease(room, id) {
   if (set) for (const c of set) if (c.readyState === 1) c.send(JSON.stringify({ type: 'gzr' }));
 }
 
-/* ---------- 五子棋 ---------- */
-const newGm = () => ({ board: Array(225).fill(0), b: 0, w: 0, bn: '', wn: '', turn: 1, active: false, over: false, win: null, last: -1, reason: '' });
-const gmView = g => ({ type: 'gsync', board: g.board.join(''), b: g.b, w: g.w, bn: g.bn, wn: g.wn, turn: g.turn,
-  active: g.active, over: g.over, win: g.win, last: g.last, reason: g.reason });
+/* ---------- 五子棋 / 圍棋 ---------- */
+const newGm = kind => ({ kind: kind === 'go' ? 'go' : 'gomoku', n: kind === 'go' ? 13 : 15, board: Array(225).fill(0),
+  b: 0, w: 0, bn: '', wn: '', turn: 1, active: false, over: false, win: null, last: -1, reason: '', winner: 0,
+  caps: [0, 0, 0], passes: 0, prev: null, score: null });
+const gmView = g => ({ type: 'gsync', kind: g.kind, n: g.n, board: g.board.join(''), b: g.b, w: g.w, bn: g.bn, wn: g.wn, turn: g.turn,
+  active: g.active, over: g.over, win: g.win, last: g.last, reason: g.reason, winner: g.winner, caps: g.caps, passes: g.passes, score: g.score });
 function gmWin(board, i, c) {
   const x = i % 15, y = (i / 15) | 0;
   for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
@@ -146,6 +148,37 @@ function gmWin(board, i, c) {
     if (line.length >= 5) return line;
   }
   return null;
+}
+// 圍棋：13x13，格子索引沿用 15 欄寬。規則：提子、禁自殺、簡單劫（不可立刻回復上一手前的盤面）、雙方連續虛手後數子（中國式，貼目 7.5）
+function goNb(n, i) { const x = i % 15, y = (i / 15) | 0, o = [];
+  if (x > 0) o.push(i - 1); if (x < n - 1) o.push(i + 1); if (y > 0) o.push(i - 15); if (y < n - 1) o.push(i + 15); return o; }
+function goGroup(n, b, i) {
+  const c = b[i], seen = new Set([i]), libs = new Set(), st = [i];
+  while (st.length) { const k = st.pop();
+    for (const m of goNb(n, k)) { if (b[m] === 0) libs.add(m); else if (b[m] === c && !seen.has(m)) { seen.add(m); st.push(m); } } }
+  return { stones: [...seen], libs: libs.size };
+}
+function goPlay(g, i, c) {
+  const n = g.n, x = i % 15, y = (i / 15) | 0;
+  if (x >= n || y >= n || g.board[i]) return false;
+  const b = g.board.slice(); b[i] = c; let caps = 0;
+  for (const m of goNb(n, i)) if (b[m] === 3 - c) { const gr = goGroup(n, b, m); if (gr.libs === 0) { for (const s of gr.stones) b[s] = 0; caps += gr.stones.length; } }
+  if (goGroup(n, b, i).libs === 0) return false;           // 禁自殺
+  if (b.join('') === g.prev) return false;                 // 劫
+  g.prev = g.board.join(''); g.board = b; g.caps[c] += caps; return true;
+}
+function goScore(g) {
+  const n = g.n, b = g.board, s = [0, 0, 0], seen = new Set();
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * 15 + x;
+    if (b[i]) { s[b[i]]++; continue; }
+    if (seen.has(i)) continue;
+    const reg = [i], st = [i], bord = new Set(); seen.add(i);
+    while (st.length) { const k = st.pop();
+      for (const m of goNb(n, k)) { if (b[m] === 0) { if (!seen.has(m)) { seen.add(m); reg.push(m); st.push(m); } } else bord.add(b[m]); } }
+    if (bord.size === 1) s[[...bord][0]] += reg.length;
+  }
+  return { b: s[1], w: s[2] + 7.5 };
 }
 
 function cleanStroke(st) {
@@ -231,25 +264,40 @@ wss.on('connection', (ws, req) => {
         const { id, e, on } = d.rx;
         if (typeof id !== 'string' || id.length > 16 || !EMOJIS.includes(e)) return;
         send(() => ({ type: 'rx', id, e, u: ws.id, n: ws.name, on: on ? 1 : 0 }));
-      } else if (d.gm) {                       // 五子棋
-        const g = gms.get(room), a = d.gm.a;
+      } else if (d.gm) {                       // 五子棋 / 圍棋
+        const g = gms.get(room), a = d.gm.a, mine = g.turn === 1 ? g.b : g.w;
         if (a === 'start') {
           const b = Number(d.gm.b), w = Number(d.gm.w);
           const pb = [...set].find(c => c.id === b), pw = [...set].find(c => c.id === w);
           if (!pb || !pw || b === w) return;
-          Object.assign(g, newGm(), { b, w, bn: pb.name, wn: pw.name, active: true });
+          Object.assign(g, newGm(d.gm.k), { b, w, bn: pb.name, wn: pw.name, active: true });
           send(() => gmView(g));
         } else if (a === 'end') {
-          Object.assign(g, newGm()); send(() => gmView(g));
+          Object.assign(g, newGm(g.kind)); send(() => gmView(g));
         } else if (a === 'mv') {
           const i = Number(d.gm.i);
-          if (!g.active || g.over || !Number.isInteger(i) || i < 0 || i >= 225 || g.board[i]) return;
-          if (ws.id !== (g.turn === 1 ? g.b : g.w)) return;
-          g.board[i] = g.turn; g.last = i;
-          const line = gmWin(g.board, i, g.turn);
-          if (line) { g.over = true; g.win = line; g.reason = 'win'; }
-          else if (!g.board.includes(0)) { g.over = true; g.reason = 'draw'; }
-          else g.turn = g.turn === 1 ? 2 : 1;
+          if (!g.active || g.over || !Number.isInteger(i) || i < 0 || i >= 225 || ws.id !== mine) return;
+          if (g.kind === 'go') {
+            if (!goPlay(g, i, g.turn)) return;
+            g.last = i; g.passes = 0; g.turn = 3 - g.turn;
+          } else {
+            if (g.board[i]) return;
+            g.board[i] = g.turn; g.last = i;
+            const line = gmWin(g.board, i, g.turn);
+            if (line) { g.over = true; g.win = line; g.reason = 'win'; g.winner = g.turn; }
+            else if (!g.board.includes(0)) { g.over = true; g.reason = 'draw'; }
+            else g.turn = 3 - g.turn;
+          }
+          send(() => gmView(g));
+        } else if (a === 'pass') {
+          if (g.kind !== 'go' || !g.active || g.over || ws.id !== mine) return;
+          g.passes++; g.last = -1; g.prev = null;
+          if (g.passes >= 2) { g.over = true; g.reason = 'score'; g.score = goScore(g); g.winner = g.score.b > g.score.w ? 1 : 2; }
+          else g.turn = 3 - g.turn;
+          send(() => gmView(g));
+        } else if (a === 'resign') {
+          if (!g.active || g.over || (ws.id !== g.b && ws.id !== g.w)) return;
+          g.over = true; g.reason = 'resign'; g.winner = ws.id === g.b ? 2 : 1;
           send(() => gmView(g));
         }
       } else if (d.gz) {                       // 海龜湯

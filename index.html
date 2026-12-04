@@ -165,8 +165,7 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 :root[data-theme="dark"]{--b1:rgba(110,150,210,.30);--pl:#7ab8ff}
 #sdt td.sc{cursor:pointer;color:var(--pl);font-weight:400}
 #sdt td.bb{background-color:var(--b1)}
-#sdt td.g{color:var(--text);font-weight:700;background-image:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.15))}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #sdt td.g{background-image:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16))}}
+#sdt td.g{color:var(--text);font-weight:700}
 #sdt td.x{color:#d62828;font-weight:700}
 #gzt td{white-space:normal;vertical-align:middle;overflow:visible;padding:3px 6px}
 #gzt td.hd{white-space:nowrap}
@@ -177,6 +176,20 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 #gzbz:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #8e1a1a}
 #gzbz:disabled{background:#b9b9b9;box-shadow:0 3px 0 #8f8f8f;cursor:not-allowed}
 #gzt td.sbn{font-size:13px}
+#shwrap{position:relative;line-height:0;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+#shsel{position:absolute;border:2px solid #4dabf7;background:rgba(77,171,247,.12);box-shadow:0 0 0 9999px rgba(0,0,0,.5);display:none;pointer-events:none}
+#shhint{color:#ddd;font-size:12px}
+.tb.boss{background:#217346;color:#fff;border-color:#1a5c38;font-weight:600}
+.tb.boss:hover{background:#2a8f56}
+#sdt td.gc.off{cursor:default}
+#gmctl .tb.boss{display:none}
+#boss{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);display:none;flex-direction:column}
+#boss .title{cursor:default}
+#bgrid{flex:1;overflow:auto;background:var(--cell)}
+#bt td.n{text-align:right;font-variant-numeric:tabular-nums}
+#bt td.hh{background:var(--sel);font-weight:600;text-align:center}
+#bt td.tt{font-weight:700;background:var(--hdr)}
+#bt td.sec{font-weight:700;color:var(--green)}
 </style>
 </head>
 <body>
@@ -204,7 +217,9 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
 
-<div id="shot"><img id="shimg" alt=""><div class="row"><button id="shsend">傳送</button><button id="shagain">重新截圖</button><button id="shno">取消</button></div></div>
+<div id="shot"><div id="shhint">在畫面上拖曳，拉出要截取的範圍；不拉框就傳送整個畫面</div><div id="shwrap"><canvas id="shc"></canvas><div id="shsel"></div></div><div class="row"><button id="shsend">傳送</button><button id="shclr">清除選取</button><button id="shagain">重新截圖</button><button id="shno">取消</button></div></div>
+
+<div id="boss"></div>
 
 <div id="login"><div class="dlg">
 <h3>登入共用活頁簿</h3>
@@ -642,7 +657,7 @@ const SW=[46,...Array(9).fill(28),40,...Array(15).fill(24),64,64,64,64];
       if((r===17||r===18)&&c>11&&c<=25)continue;
       const td=document.createElement('td');
       if(r===1&&c===1){td.className='lab';td.textContent='數獨'}
-      if(r===1&&c===11){td.className='lab';td.textContent='五子棋'}
+      if(r===1&&c===11){td.className='lab';td.id='gmlab';td.textContent='五子棋'}
       if(r>=2&&r<=10&&c>=1&&c<=9){
         const br=r-2,bc=c-1,i=br*9+bc;
         td.className='sc';td.dataset.i=i;sdTd[i]=td;
@@ -655,7 +670,7 @@ const SW=[46,...Array(9).fill(28),40,...Array(15).fill(24),64,64,64,64];
     tb.appendChild(tr);
   }
   t.appendChild(tb);
-  $('gmctl').innerHTML='黑 <select id="gb"></select> 白 <select id="gw"></select> <button class="tb" id="gms">開始</button><button class="tb" id="gme">結束</button>';
+  $('gmctl').innerHTML='黑 <select id="gb"></select> 白 <select id="gw"></select> <select id="gk"><option value="gomoku">五子棋</option><option value="go">圍棋</option></select> <button class="tb" id="gms">開始</button><button class="tb" id="gmp">虛手</button><button class="tb" id="gmr">認輸</button><button class="tb" id="gme">結束</button>';
   t.addEventListener('click',e=>{
     const a=e.target.closest('td.sc');if(a){selectCell(+a.dataset.i);return}
     const g=e.target.closest('td.gc');
@@ -669,8 +684,10 @@ const SW=[46,...Array(9).fill(28),40,...Array(15).fill(24),64,64,64,64];
   $('gms').onclick=()=>{
     const b=+$('gb').value,w=+$('gw').value;
     if(!b||!w||b===w){$('gmst').textContent='請先選好黑、白兩位不同的玩家';return}
-    tx({gm:{a:'start',b,w}});
+    tx({gm:{a:'start',b,w,k:$('gk').value}});
   };
+  $('gmp').onclick=()=>tx({gm:{a:'pass'}});
+  $('gmr').onclick=()=>{if(confirm('確定認輸？'))tx({gm:{a:'resign'}})};
   $('gme').onclick=()=>tx({gm:{a:'end'}});
 })();
 function paintSd(){
@@ -721,25 +738,33 @@ document.addEventListener('keydown',e=>{
 });
 $('sdnew').onclick=()=>{if(ws&&ws.readyState===1&&confirm('開新遊戲？目前的進度會被取代。'))tx({sdnew:$('sdlv').value})};
 
-/* 五子棋 */
+/* 五子棋 / 圍棋 */
 function paintGm(){
-  const g=gm,win=new Set(g&&g.win||[]);
+  const g=gm,win=new Set(g&&g.win||[]),N=g?g.n:15,go=!!g&&g.kind==='go';
+  $('gmlab').textContent=go?'圍棋（13×13）':'五子棋';
   for(let i=0;i<225;i++){
-    const ch=g?g.board[i]:'0';
+    const ch=g?g.board[i]:'0',off=(i%15)>=N||((i/15)|0)>=N;
     gmTd[i].textContent=ch==='1'?'●':ch==='2'?'○':'';
-    gmTd[i].className='gc'+(g&&i===g.last?' last':'')+(win.has(i)?' win':'');
+    gmTd[i].className='gc'+(off?' off':'')+(g&&i===g.last?' last':'')+(win.has(i)?' win':'');
+    gmTd[i].style.visibility=off?'hidden':'';
   }
+  $('gmp').style.display=go?'':'none';
   let s;
-  if(!g||!g.active)s='尚未開始：選好黑、白兩位玩家後按「開始」，其他人可以觀戰';
+  if(!g||!g.active)s='尚未開始：選好黑、白兩位玩家和棋類後按「開始」，其他人可以觀戰';
   else if(g.over){
-    if(g.reason==='win')s=(g.turn===1?'● '+g.bn:'○ '+g.wn)+' 獲勝！';
+    const nm=g.winner===1?'● '+g.bn:'○ '+g.wn;
+    if(g.reason==='win')s=nm+' 獲勝！';
     else if(g.reason==='draw')s='平手，棋盤已滿';
+    else if(g.reason==='resign')s=(g.winner===1?'○ '+g.wn:'● '+g.bn)+' 認輸，'+nm+' 獲勝！';
+    else if(g.reason==='score')s='雙方虛手，數子：黑 '+g.score.b+'　白 '+g.score.w+'（含貼目 7.5）→ '+nm+' 獲勝！';
     else s='有玩家離開，對局結束';
   }else{
     const who=g.turn===1?'● '+g.bn:'○ '+g.wn,mine=(g.turn===1?g.b:g.w)===myId;
-    s='● '+g.bn+'  vs  ○ '+g.wn+'　｜　輪到 '+who+(mine?'（你）':'')+((myId===g.b||myId===g.w)?'':'　（觀戰中）');
+    s='● '+g.bn+' vs ○ '+g.wn+'　｜　輪到 '+who+(mine?'（你）':'')+((myId===g.b||myId===g.w)?'':'　（觀戰中）');
+    if(go)s+='　｜　提子 ●'+g.caps[1]+' ○'+g.caps[2]+(g.passes?'　對方剛虛手':'');
   }
   $('gmst').textContent=s;
+  $('gmp').disabled=$('gmr').disabled=!g||!g.active||g.over;
 }
 function fillGmSel(){
   for(const id of ['gb','gw']){
@@ -846,7 +871,7 @@ function paintGz(){
     const r=2+k;G[r][5].textContent=p.n;G[r][5].className='sbn';
     G[r][6].appendChild(tally(p.s,p.ci>=0?col(p.ci):null));
   });
-  if(focusIt){const i=$('gza');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+  if(focusIt&&!bossOn){const i=$('gza');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 setInterval(()=>{const e=$('gzcd');if(e&&gz&&gz.buzz)e.textContent='⏱ 剩 '+Math.max(0,Math.ceil((gzEnd-Date.now())/1000))+' 秒'},500);
 function gzLoad(d){
@@ -896,8 +921,8 @@ function onPeers(list){
   if(sheet===4)paintGz();
 }
 
-/* ---- 截圖（✂） ---- */
-let shotData=null;
+/* ---- 截圖（✂）：可拉框選取範圍 ---- */
+let shSrc=null,shScale=1,shRect=null,shDrag=null;
 function jpg(c0){
   for(const mx of [1280,1024,800]){
     const s=Math.min(1,mx/Math.max(c0.width,c0.height));
@@ -907,8 +932,30 @@ function jpg(c0){
   }
   return null;
 }
-function showShot(d){shotData=d;$('shimg').src=d;$('shot').style.display='flex'}
-function closeShot(){shotData=null;$('shot').style.display='none';$('shimg').removeAttribute('src')}
+function drawSel(){
+  const s=$('shsel');if(!shRect){s.style.display='none';return}
+  s.style.display='block';s.style.left=shRect.x+'px';s.style.top=shRect.y+'px';s.style.width=shRect.w+'px';s.style.height=shRect.h+'px';
+}
+function showShot(c0){
+  shSrc=c0;shRect=null;shDrag=null;
+  $('shot').style.display='flex';
+  shScale=Math.min(1,(innerWidth-32)/c0.width,(innerHeight-130)/c0.height);
+  const c=$('shc');c.width=Math.max(1,Math.round(c0.width*shScale));c.height=Math.max(1,Math.round(c0.height*shScale));
+  c.getContext('2d').drawImage(c0,0,0,c.width,c.height);
+  drawSel();
+}
+function closeShot(){shSrc=null;shRect=null;shDrag=null;$('shot').style.display='none'}
+(function(){
+  const sw=$('shwrap'),cl=(v,m)=>Math.max(0,Math.min(m,v));
+  const pt=e=>{const r=$('shc').getBoundingClientRect();return [cl(e.clientX-r.left,r.width),cl(e.clientY-r.top,r.height)]};
+  sw.addEventListener('pointerdown',e=>{shDrag=pt(e);shRect=null;drawSel();sw.setPointerCapture(e.pointerId);e.preventDefault()});
+  sw.addEventListener('pointermove',e=>{
+    if(!shDrag)return;const [x,y]=pt(e);
+    shRect={x:Math.min(shDrag[0],x),y:Math.min(shDrag[1],y),w:Math.abs(x-shDrag[0]),h:Math.abs(y-shDrag[1])};drawSel();
+  });
+  const up=()=>{shDrag=null;if(shRect&&(shRect.w<8||shRect.h<8)){shRect=null;drawSel()}};
+  sw.addEventListener('pointerup',up);sw.addEventListener('pointercancel',up);
+})();
 async function shot(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){alert('這個瀏覽器不支援截圖（手機通常不支援），請改用電腦版瀏覽器。');return}
   if(!ws||ws.readyState!==1){alert('還沒連上房間，無法傳送截圖');return}
@@ -918,16 +965,94 @@ async function shot(){
     const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=stream;
     await v.play();await new Promise(r=>setTimeout(r,400));
     const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
-    const d=jpg(c);
-    if(d)showShot(d);else alert('截圖太大，無法傳送');
+    showShot(c);
   }finally{stream.getTracks().forEach(t=>t.stop())}
 }
-$('shsend').onclick=()=>{if(shotData){tx({img:shotData});$('st').textContent='已傳送截圖'}closeShot()};
+$('shsend').onclick=()=>{
+  if(!shSrc)return;
+  let c=shSrc;
+  if(shRect){
+    const k=1/shScale,W=shSrc.width,H=shSrc.height;
+    const x=Math.min(W-1,Math.round(shRect.x*k)),y=Math.min(H-1,Math.round(shRect.y*k));
+    const w=Math.max(1,Math.min(W-x,Math.round(shRect.w*k))),hh=Math.max(1,Math.min(H-y,Math.round(shRect.h*k)));
+    c=document.createElement('canvas');c.width=w;c.height=hh;c.getContext('2d').drawImage(shSrc,x,y,w,hh,0,0,w,hh);
+  }
+  const d=jpg(c);
+  if(!d){alert('截圖太大，無法傳送');return}
+  tx({img:d});$('st').textContent='已傳送截圖';closeShot();
+};
+$('shclr').onclick=()=>{shRect=null;drawSel()};
 $('shno').onclick=closeShot;
 $('shagain').onclick=()=>{closeShot();shot()};
+
+/* ---- 老闆鍵：假報表（「切換」按鈕或 Esc） ---- */
+let bossOn=false,bossBuilt=false,bossOldTitle='';
+function buildBoss(){
+  bossBuilt=true;
+  let sd=20261204;const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff};
+  const reg=['華北區','華東區','華南區','西部區','海外一部','海外二部','電商事業','經銷通路','企業客戶','政府標案','新零售','代理商'];
+  const fmt=n=>Math.round(n).toLocaleString('en-US');
+  const sales=reg.map((_,i)=>Array.from({length:12},(_,m)=>(800+i*95+rnd()*620)*(1+m*0.018)));
+  const cost=sales.map(r=>r.map(v=>v*(0.55+rnd()*0.15)));
+  const COLS=15,rows=[];
+  const blank=()=>Array(COLS).fill('');
+  const mk=(t,extra)=>({cells:t,extra:extra||{}});
+  let r0=blank();r0[0]='2026 年度第四季 銷售彙總表';rows.push(mk(r0,{0:'sec'}));
+  r0=blank();r0[0]='單位：千元';rows.push(mk(r0));
+  const hd=blank();hd[0]='區域';for(let m=0;m<12;m++)hd[m+1]=(m+1)+'月';hd[13]='合計';hd[14]='年增率';
+  const hdx={};for(let c=0;c<COLS;c++)hdx[c]='hh';
+  const block=(title,data)=>{
+    const t=blank();t[0]=title;rows.push(mk(t,{0:'sec'}));
+    rows.push(mk(hd.slice(),hdx));
+    const col=Array(12).fill(0);let all=0;
+    data.forEach((r,i)=>{
+      const c=blank(),x={};c[0]=reg[i];const tot=r.reduce((a,b)=>a+b,0);
+      r.forEach((v,m)=>{c[m+1]=fmt(v);x[m+1]='n';col[m]+=v});
+      c[13]=fmt(tot);x[13]='n';all+=tot;
+      const g=(rnd()*24-6).toFixed(1);c[14]=(g>=0?'+':'')+g+'%';x[14]='n';rows.push(mk(c,x));
+    });
+    const t2=blank(),x2={};t2[0]='總計';x2[0]='tt';
+    col.forEach((v,m)=>{t2[m+1]=fmt(v);x2[m+1]='n tt'});t2[13]=fmt(all);x2[13]='n tt';t2[14]='';x2[14]='tt';rows.push(mk(t2,x2));
+    rows.push(mk(blank()));
+    return col;
+  };
+  const sc=block('一、銷售額',sales),cc=block('二、銷貨成本',cost);
+  const gp=sales.map((r,i)=>r.map((v,m)=>v-cost[i][m]));
+  block('三、毛利',gp);
+  const ratio=blank(),rx={};ratio[0]='毛利率';rx[0]='tt';
+  sc.forEach((v,m)=>{ratio[m+1]=((v-cc[m])/v*100).toFixed(1)+'%';rx[m+1]='n tt'});rows.push(mk(ratio,rx));
+  for(let i=0;i<12;i++)rows.push(mk(blank()));
+  const colL=i=>String.fromCharCode(65+i),CW=[90,...Array(12).fill(70),84,70];
+  let t='<table id="bt"><colgroup><col style="width:40px">'+CW.map(w=>'<col style="width:'+w+'px">').join('')+'</colgroup><thead><tr><th></th>'+
+    Array.from({length:COLS},(_,i)=>'<th>'+colL(i)+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach((r,i)=>{
+    t+='<tr><th>'+(i+1)+'</th>'+r.cells.map((v,c)=>{const cl=r.extra[c]?' class="'+r.extra[c]+'"':'';return '<td'+cl+'>'+v+'</td>'}).join('')+'</tr>';
+  });
+  t+='</tbody></table>';
+  $('boss').innerHTML='<div class="title"><b>2026Q4 銷售彙總</b><span>— 已儲存</span></div>'+
+    '<div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span></div>'+
+    '<div class="ribbon"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>'+
+    '<div class="fbar"><div style="width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0">B5</div><div class="fx">fx</div><div style="flex:1;padding:6px 4px">'+fmt(sales[0][0])+'</div></div>'+
+    '<div id="bgrid">'+t+'</div>'+
+    '<div class="sheets"><span class="on">彙總</span><span>明細</span><span>圖表</span><span>+</span></div>'+
+    '<div class="status"><span>就緒</span><span>平均值: 1,284　計數: 156　加總: 200,304</span></div>';
+  $('boss').querySelector('.title').onclick=toggleBoss;
+}
+function toggleBoss(){
+  if(!bossBuilt)buildBoss();
+  bossOn=!bossOn;
+  $('boss').style.display=bossOn?'flex':'none';
+  if(bossOn){
+    bossOldTitle=document.title;document.title='2026Q4 銷售彙總.xlsx - Excel';
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    closeEp();closeNote();hideNh();
+  }else document.title=bossOldTitle||document.title;
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();toggleBoss()}});
 ['rb1','rb2','rb3'].forEach(id=>{
   const b=document.createElement('button');b.className='tb shot';b.textContent='✂ 截圖';b.title='截取螢幕畫面並傳送';b.onclick=shot;
-  $(id).insertBefore(b,$(id).firstChild);
+  const z=document.createElement('button');z.className='tb boss';z.textContent='切換';z.title='快速切到報表畫面（Esc）';z.onclick=toggleBoss;
+  $(id).insertBefore(z,$(id).firstChild);$(id).insertBefore(b,$(id).firstChild);
 });
 
 render();
