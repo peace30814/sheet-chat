@@ -59,15 +59,52 @@ td.gone{color:var(--mute);font-style:italic}
 #vw button{border:0;padding:8px 16px;font:inherit;cursor:pointer;background:#eee;color:#222}
 #vdel{background:#c0392b!important;color:#fff!important}
 #vnote{color:#ddd;font-size:12px}
+.fc{position:relative;display:flex;align-items:stretch}
+.fc>button{border:1px solid transparent;background:transparent;color:var(--text);cursor:pointer;padding:2px 6px}
+.fc>button:hover{background:var(--hdr);border-color:var(--line)}
+.fa{display:block;font-weight:700;font-size:15px;line-height:15px}
+#fbar2{display:block;height:4px;width:16px;margin:1px auto 0;background:#0070C0}
+#pal{display:none;position:absolute;top:100%;left:0;margin-top:4px;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.28);padding:8px;z-index:20;width:222px;color:var(--text);white-space:normal}
+#pal.open{display:block}
+#pal h4{margin:6px 0 4px;font-size:12px;font-weight:600}
+.pg{display:grid;grid-template-columns:repeat(10,18px);gap:2px}
+.sw{width:18px;height:18px;border:1px solid var(--line);padding:0;cursor:pointer}
+.sw:hover{outline:2px solid #f0a30a;z-index:1;position:relative}
+.more{display:block;margin-top:8px;padding:5px 4px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text);font:inherit;width:100%;text-align:left;cursor:pointer}
+.more:hover{background:var(--hdr)}
+#rb2{overflow:visible;flex-wrap:wrap;align-items:center;color:var(--text)}
+.tb{border:1px solid transparent;background:transparent;color:var(--text);padding:3px 8px;font:inherit;cursor:pointer;border-radius:2px}
+.tb:hover{background:var(--hdr);border-color:var(--line)}
+.tb.on{background:var(--sel);border-color:var(--green)}
+#sz{font:inherit;background:var(--cell);color:var(--text);border:1px solid var(--line);padding:2px}
+#dgrid{flex:1;overflow:auto;background:var(--cell);display:none}
+.dw{display:grid;grid-template-columns:40px 1600px;grid-template-rows:21px 924px;width:1640px;transform-origin:0 0}
+.dc{background:var(--hdr);border:1px solid var(--line);position:sticky;top:0;left:0;z-index:3}
+#dch{display:flex;position:sticky;top:0;z-index:2;background:var(--hdr)}
+#dch div,#drh div{flex:none;background:var(--hdr);border:1px solid var(--line);color:var(--mute);text-align:center;font-size:12px;line-height:19px}
+#dch div{width:64px;height:21px}
+#drh{position:sticky;left:0;z-index:2}
+#drh div{width:40px;height:21px}
+#dcv{position:relative;width:1600px;height:924px;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 21px}
+#cv{position:absolute;inset:0;width:1600px;height:924px;touch-action:none;cursor:crosshair}
+.sheets span{cursor:pointer}
+.sheets span.dot::after{content:'●';color:#e67e22;font-size:8px;margin-left:5px}
 </style>
 </head>
 <body>
 <div class="title"><b>活頁簿1</b><span>— 已儲存</span></div>
 <div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span></div>
-<div class="ribbon"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>
-<div class="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
+<div class="ribbon" id="rb1"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>
+<div class="ribbon" id="rb2" style="display:none">
+<div class="fc" id="fcw"><button id="fcb" title="筆刷顏色"><span class="fa">A</span><i id="fbar2"></i></button><button id="fcd" title="選擇顏色">▾</button><div id="pal"></div></div>
+<button class="tb on" id="tbrush">✏️ 筆刷</button><button class="tb" id="ters">🧽 橡皮擦</button>
+<label>粗細 <select id="sz"><option value="2">細</option><option value="5" selected>中</option><option value="10">粗</option><option value="18">特粗</option></select></label>
+<button class="tb" id="newc">🗎 新畫版</button>
+</div>
+<div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
 <div id="grid"><table id="t"></table></div>
-<div class="sheets"><span class="on">工作表1</span><span>+</span></div>
+<div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
+<div class="sheets"><span class="on" id="tab1">工作表1</span><span id="tab2">工作表2</span><span>+</span></div>
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
@@ -133,11 +170,13 @@ function render(){
 }
 function add(d,isMe){
   if(!d||typeof d.n!=='string'||typeof d.t!=='string')return;
+  if(sheet===2&&!isMe)$('tab1').classList.add('dot');
   msgs.push({kind:'txt',n:d.n.slice(0,20),t:d.t.slice(0,500),time:hm(Date.now()),me:isMe});
   render();
 }
 function addImg(d,isMe){
   if(typeof d.d!=='string'||!d.d.startsWith('data:image/jpeg;base64,'))return;
+  if(sheet===2&&!isMe)$('tab1').classList.add('dot');
   msgs.push({kind:'img',id:String(d.id),n:String(d.n).slice(0,20),img:d.d,time:hm(Date.now()),me:isMe});
   render();
 }
@@ -200,6 +239,9 @@ function connect(){
     if(d.type==='msg')add({n:String(d.n),t:String(d.t)},!!d.me);
     if(d.type==='img')addImg(d,!!d.me);
     if(d.type==='del')delImg(String(d.id));
+    if(d.type==='st'&&d.st)drawSeg(d.st.c,d.st.w,d.st.e,d.st.p);
+    if(d.type==='sync'){cx.clearRect(0,0,cv.width,cv.height);(d.st||[]).forEach(s=>drawSeg(s.c,s.w,s.e,s.p))}
+    if(d.type==='clear')cx.clearRect(0,0,cv.width,cv.height);
     if(d.type==='peers'&&Array.isArray(d.names)){
       const names=d.names.map(x=>String(x).slice(0,20));
       $('st').textContent='房間 '+rc+' · 在線 '+names.length+' 人';
@@ -228,6 +270,105 @@ $('inp').addEventListener('keydown',e=>{
   $('inp').value='';
   ws.send(JSON.stringify({t:v.slice(0,500)}));
 });
+/* ---- 工作表2：共同塗鴉 ---- */
+let sheet=1;
+const cv=$('cv'),cx=cv.getContext('2d');
+let color='#0070C0',erase=false,drawing=false,dot=false,buf=[],timer=null;
+for(let i=0;i<25;i++){const d=document.createElement('div');d.textContent=String.fromCharCode(65+i);$('dch').appendChild(d)}
+for(let i=0;i<44;i++){const d=document.createElement('div');d.textContent=i+1;$('drh').appendChild(d)}
+
+function drawSeg(c,w,e,p){
+  if(typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c)||!Array.isArray(p)||p.length<2)return;
+  cx.globalCompositeOperation=e?'destination-out':'source-over';
+  cx.strokeStyle=c;cx.lineWidth=Math.min(60,Math.max(1,+w||2));cx.lineCap='round';cx.lineJoin='round';
+  cx.beginPath();cx.moveTo(p[0],p[1]);
+  if(p.length<4)cx.lineTo(p[0]+0.01,p[1]);
+  for(let i=2;i+1<p.length;i+=2)cx.lineTo(p[i],p[i+1]);
+  cx.stroke();
+}
+const brushW=()=>+$('sz').value*(erase?3:1);
+function pos(e){const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*cv.width/r.width),Math.round((e.clientY-r.top)*cv.height/r.height)]}
+function flush(){
+  timer=null;
+  if(buf.length<4&&!dot)return;
+  dot=false;
+  if(ws&&ws.readyState===1)ws.send(JSON.stringify({st:{c:color,w:brushW(),e:erase?1:0,p:buf}}));
+  buf=buf.slice(-2);
+}
+cv.addEventListener('pointerdown',e=>{
+  if(!ws||ws.readyState!==1)return;
+  e.preventDefault();cv.setPointerCapture(e.pointerId);
+  drawing=true;dot=true;
+  const p=pos(e);buf=[p[0],p[1]];
+  drawSeg(color,brushW(),erase,buf);
+  if(!timer)timer=setTimeout(flush,40);
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drawing)return;
+  const p=pos(e),n=buf.length,seg=[buf[n-2],buf[n-1],p[0],p[1]];
+  if(seg[0]===seg[2]&&seg[1]===seg[3])return;
+  drawSeg(color,brushW(),erase,seg);
+  buf.push(p[0],p[1]);
+  if(buf.length>=160)flush();else if(!timer)timer=setTimeout(flush,40);
+});
+const stop=()=>{if(!drawing)return;drawing=false;clearTimeout(timer);flush();buf=[]};
+cv.addEventListener('pointerup',stop);cv.addEventListener('pointercancel',stop);
+
+/* 顏色選擇器（仿 Excel 字型色彩） */
+const THEME=['#FFFFFF','#000000','#E7E6E6','#44546A','#4472C4','#ED7D31','#A5A5A5','#FFC000','#5B9BD5','#70AD47'];
+const STD=['#C00000','#FF0000','#FFC000','#FFFF00','#92D050','#00B050','#00B0F0','#0070C0','#002060','#7030A0'];
+function mix(h,p,w){const n=parseInt(h.slice(1),16);return '#'+[n>>16&255,n>>8&255,n&255].map(v=>Math.round(w?v+(255-v)*p:v*(1-p)).toString(16).padStart(2,'0')).join('').toUpperCase()}
+function sw(c,box){const b=document.createElement('button');b.className='sw';b.style.background=c;b.title=c;b.onclick=()=>{setColor(c);closePal()};box.appendChild(b)}
+function title(t){const h=document.createElement('h4');h.textContent=t;$('pal').appendChild(h)}
+(function(){
+  const pal=$('pal');
+  title('佈景主題色彩');
+  let g=document.createElement('div');g.className='pg';pal.appendChild(g);
+  THEME.forEach(c=>sw(c,g));
+  [[.8,1],[.6,1],[.4,1],[.25,0],[.5,0]].forEach(([p,w])=>THEME.forEach(c=>sw(mix(c,p,w),g)));
+  title('標準色彩');
+  g=document.createElement('div');g.className='pg';pal.appendChild(g);
+  STD.forEach(c=>sw(c,g));
+  const more=document.createElement('button');more.className='more';more.textContent='🎨 其他色彩…';
+  const cc=document.createElement('input');cc.type='color';cc.style.display='none';
+  more.onclick=()=>cc.click();
+  cc.oninput=()=>{setColor(cc.value.toUpperCase());closePal()};
+  pal.appendChild(more);pal.appendChild(cc);
+})();
+function setColor(c){color=c;$('fbar2').style.background=c;setTool(false)}
+function setTool(er){erase=er;$('tbrush').classList.toggle('on',!er);$('ters').classList.toggle('on',er)}
+function closePal(){$('pal').classList.remove('open')}
+$('fcd').onclick=()=>$('pal').classList.toggle('open');
+$('fcb').onclick=()=>{setTool(false);closePal()};
+$('tbrush').onclick=()=>setTool(false);
+$('ters').onclick=()=>setTool(true);
+document.addEventListener('click',e=>{if(!$('fcw').contains(e.target))closePal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePal()});
+$('newc').onclick=()=>{
+  if(!ws||ws.readyState!==1)return;
+  if(confirm('換新畫版？所有人的畫都會被清空。'))ws.send(JSON.stringify({clear:1}));
+};
+
+/* 頁籤切換 */
+function fit(){
+  const f=Math.min(1,$('dgrid').clientWidth/1640);
+  $('dfit').style.width=1640*f+'px';$('dfit').style.height=945*f+'px';
+  $('dw').style.transform='scale('+f+')';
+}
+function showSheet(n){
+  sheet=n;
+  $('grid').style.display=n===1?'':'none';
+  $('fbar').style.display=n===1?'':'none';
+  $('rb1').style.display=n===1?'':'none';
+  $('rb2').style.display=n===2?'flex':'none';
+  $('dgrid').style.display=n===2?'block':'none';
+  $('tab1').classList.toggle('on',n===1);$('tab2').classList.toggle('on',n===2);
+  if(n===1){$('tab1').classList.remove('dot');render();if(!$('inp').disabled)$('inp').focus()}else fit();
+}
+$('tab1').onclick=()=>showSheet(1);
+$('tab2').onclick=()=>showSheet(2);
+addEventListener('resize',()=>{if(sheet===2)fit()});
+
 render();
 $('ni').focus();
 </script>
