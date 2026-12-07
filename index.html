@@ -122,25 +122,21 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 #np textarea{display:block;width:230px;height:70px;font:inherit;border:1px solid #aaa;margin:4px 0;resize:none;background:#fff;color:#222}
 #np button{font:inherit;font-size:12px;margin-right:4px;cursor:pointer}
 .sheets{overflow-x:auto;white-space:nowrap}
-tr.pin td{background:#fdebd6;position:sticky;z-index:1;overflow:hidden}
-tr.pin th{color:#c26a0a}
-tr.pin td.pc{overflow:hidden}
-tr.pin .pt{display:flex;align-items:center;gap:6px}
-tr.pin .pt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.pinb,.pinx{flex:none;border:1px solid var(--line);border-radius:10px;padding:0 5px;margin:1px 2px 0 0;font:inherit;font-size:12px;line-height:16px;cursor:pointer;background:var(--cell);color:var(--text)}
-.pinb.on{background:#fde3c3;border-color:#e8a14d}
-.pinx{border-style:dashed;color:var(--mute)}
-td.msg.pinned{background:#fff3e4}
 #tgrid{flex:1;overflow:auto;background-color:var(--cell);display:none;padding:14px;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 21px}
 #tboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:900px}
-.note-s{background:#fff4a8;box-shadow:2px 3px 8px rgba(0,0,0,.25);padding:8px 10px 10px;color:#3b3200;border-top:14px solid #f3dd5a}
+.note-s{background:var(--cell);border:2px solid #111;padding:8px 10px 10px;color:var(--text)}
 .note-s h5{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px}
 .note-s h5 i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.note-s .tr{display:flex;align-items:center;gap:6px;border-bottom:1px solid rgba(120,100,0,.25);height:24px}
+.note-s .tr{display:flex;align-items:center;gap:6px;border-bottom:1px solid #111;height:24px}
 .note-s input[type=text]{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:13px;color:inherit;outline:0;padding:0}
 .note-s input[type=text]:disabled{opacity:1;cursor:default}
 .note-s input[type=text].dn{text-decoration:line-through;opacity:.55}
 .note-s input[type=checkbox]{flex:none;width:15px;height:15px;accent-color:#2b8a3e;margin:0}
+.ei{display:inline-block;line-height:1;vertical-align:middle}
+.ei svg{width:15px;height:15px;fill:none;stroke:#111;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ek{font-weight:900;color:#111;font-size:12px}
+#ep .ei svg{width:21px;height:21px}
+#ep .ek{font-size:15px}
 #sgrid{flex:1;overflow:auto;background:var(--cell);display:none}
 #sdt{border-collapse:collapse;table-layout:fixed}
 #sdt td{overflow:visible;position:relative;text-align:center;padding:0;font-size:13px;height:22px;line-height:20px;white-space:nowrap}
@@ -257,9 +253,15 @@ function hm(ts){const d=new Date(ts);return String(d.getHours()).padStart(2,'0')
 
 const COLORS=['#e8590c','#7048e8','#1c7ed6','#d6336c','#2b8a3e','#0c8599','#c92a2a','#862e9c'];
 const col=ci=>COLORS[(ci|0)%COLORS.length];
-const EMOJIS=['👍','❤️','😂','😮','😢','🎉','🙏','👀','➕1️⃣','💩','閱'];
-function emoEl(e){const s=document.createElement('span');s.textContent=e;if(e==='閱')s.className='yue';return s}
-let pins=[],pinIds=new Set();
+const EMOJIS=['👍','OK','❤️','😂','😮','😢','🎉','🙏','👀','➕1️⃣','💩','閱'];
+const SVGI={"👍": "<path d=\"M7 11l4-7a2 2 0 0 1 2.5 2.3L13 10h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 18 20H7z\"/><path d=\"M3 11h4v9H3z\"/>", "❤️": "<path d=\"M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z\"/>", "😂": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 9.5h.01M15.5 9.5h.01\" stroke-width=\"3.4\"/><path d=\"M7 13.5h10a5 5 0 0 1-10 0z\"/>", "😮": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 9.5h.01M15.5 9.5h.01\" stroke-width=\"3.4\"/><ellipse cx=\"12\" cy=\"16\" rx=\"2.3\" ry=\"2.8\"/>", "😢": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 9.5h.01M15.5 9.5h.01\" stroke-width=\"3.4\"/><path d=\"M8.5 17c1.2-1.8 5.8-1.8 7 0\"/><path d=\"M17 13v3\"/>", "🎉": "<path d=\"M4 20l4.5-12 7.500 7.500z\"/><path d=\"M13 5l.7-2.200M17 9l2.300-.7M10.500 3.500v.01M19 14v.01M16 3.500v.01\"/>", "🙏": "<path d=\"M12 21V8M12 8c-1-3-3-4.500-5.500-4.500C6.500 8.500 8 15 12 21M12 8c1-3 3-4.500 5.500-4.500 0 5-1.500 11.500-5.500 17.500\"/>", "👀": "<ellipse cx=\"7.500\" cy=\"12\" rx=\"4.500\" ry=\"6\"/><ellipse cx=\"16.500\" cy=\"12\" rx=\"4.500\" ry=\"6\"/><path d=\"M8.500 13h.01M15.500 13h.01\" stroke-width=\"3.6\"/>", "💩": "<path d=\"M12 3c1.600 1 2 2.500 1 4 3 0 5.500 1.500 5.500 4 2 .8 3 2.200 3 4 0 2.700-2.500 4.500-5.500 4.500h-8C4.500 19.500 2.500 17.700 2.500 15c0-1.800 1-3.200 3-4 0-2.500 2.500-4 5.500-4C10 5.500 10.400 4 12 3z\"/><path d=\"M9 14h.01M15 14h.01\" stroke-width=\"3.2\"/>"};
+function emoEl(e){
+  const s=document.createElement('span');
+  if(e==='閱'){s.textContent=e;s.className='yue'}
+  else if(e==='OK'||e==='➕1️⃣'){s.textContent=e==='OK'?'OK':'+1';s.className='ek'}
+  else{s.className='ei';s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(SVGI[e]||'')+'</svg>'}
+  return s;
+}
 let myId=0,peers=new Map(),pending=null;
 const typers=new Map();
 function tx(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
@@ -279,8 +281,6 @@ function rxBox(m){
   const a=document.createElement('button');a.className='rxadd';a.textContent='☺+';a.title='加表情';
   a.onclick=ev=>{ev.stopPropagation();openEp(a,m)};
   box.appendChild(a);
-  if(m.t){const pb=document.createElement('button'),on=pinIds.has(m.id);pb.className='pinb'+(on?' on':'');pb.textContent='📌';pb.title=on?'取消置頂':'置頂這則訊息';
-    pb.onclick=ev=>{ev.stopPropagation();tx({pin:{id:m.id,on:!on}})};box.appendChild(pb)}
   return box;
 }
 function msgCell(td,m){
@@ -288,7 +288,6 @@ function msgCell(td,m){
   const w=document.createElement('div');w.className='mc';
   const s=document.createElement('span');s.className='mt';s.textContent=m.t;
   w.appendChild(s);w.appendChild(rxBox(m));td.appendChild(w);
-  if(pinIds.has(m.id))td.classList.add('pinned');
   if(m.notes.length){td.classList.add('hasnote');td.dataset.nid=m.id;const i=document.createElement('i');i.className='nt';td.appendChild(i)}
 }
 let lastCols=0,lastRows=0;
@@ -297,10 +296,10 @@ function colWidths(){                          // 視窗越寬，欄位就一直
   while(tot<avail+64&&w.length<300){w.push(64);tot+=64}
   return w;
 }
-const rowCount=()=>Math.max(60,pins.length+msgs.length+20,Math.ceil(($('grid').clientHeight||0)/21)+4);
+const rowCount=()=>Math.max(60,msgs.length+20,Math.ceil(($('grid').clientHeight||0)/21)+4);
 function render(keep){
   hideNh();
-  const t=$('t'),g=$('grid'),sv=g.scrollTop,n=rowCount(),WW=colWidths(),P=pins.length;lastCols=WW.length;lastRows=n;
+  const t=$('t'),g=$('grid'),sv=g.scrollTop,n=rowCount(),WW=colWidths();lastCols=WW.length;lastRows=n;
   const tyr=new Map();let k=0;
   [...typers.entries()].sort((x,y)=>x[1].t-y[1].t).forEach(([id])=>{const p=peers.get(id);if(p)tyr.set(msgs.length+k++,p)});
   t.textContent='';
@@ -315,20 +314,7 @@ function render(keep){
   for(let i=0;i<n;i++){
     const tr=document.createElement('tr'),h=document.createElement('th');
     h.textContent=i+1;tr.appendChild(h);
-    if(i<P){                                    // 置頂列（固定在最上面）
-      const pn=pins[i];tr.className='pin';
-      for(let j=0;j<WW.length;j++){
-        const td=document.createElement('td');td.style.top=(22+i*22)+'px';
-        if(j===0)td.textContent=hm(pn.ts);
-        if(j===1)td.textContent=pn.n;
-        if(j===2){td.className='pc';const w=document.createElement('div');w.className='pt';
-          const sp=document.createElement('span');sp.textContent='📌 '+pn.t;w.appendChild(sp);
-          const x=document.createElement('button');x.className='pinx';x.textContent='取消置頂';x.onclick=()=>tx({pin:{id:pn.id,on:false}});w.appendChild(x);td.appendChild(w)}
-        tr.appendChild(td);
-      }
-      tb.appendChild(tr);continue;
-    }
-    const mi=i-P,m=msgs[mi];
+    const mi=i,m=msgs[mi];
     if(m&&m.kind==='msg'){tr.dataset.mid=m.id;if(m.img||m.deleted)tr.className='photo'}
     for(let j=0;j<WW.length;j++){
       const td=document.createElement('td');
@@ -355,9 +341,9 @@ function render(keep){
     tb.appendChild(tr);
   }
   t.appendChild(tb);
-  $('nb').textContent='C'+(P+msgs.length+1);
+  $('nb').textContent='C'+(msgs.length+1);
   if(keep)g.scrollTop=sv;
-  else{const last=tb.children[P+msgs.length-1];if(last)g.scrollTop=Math.max(0,last.offsetTop-g.clientHeight+last.offsetHeight+60)}
+  else{const last=tb.children[msgs.length-1];if(last)g.scrollTop=Math.max(0,last.offsetTop-g.clientHeight+last.offsetHeight+60)}
 }
 function pushMsg(o){
   if(sheet!==1&&!o.me)$('tab1').classList.add('dot');
@@ -544,7 +530,6 @@ function connect(){
       case 'hi':myId=d.id;break;
       case 'msg':dropTyper(d.u);addMsg(d,!!d.me);break;
       case 'hist':loadHist(d.list);break;
-      case 'pins':onPins(d.list);break;
       case 'tdsync':tdSync(d.list);break;
       case 'td':tdSet(d);break;
       case 'del':delImg(String(d.id));break;
@@ -705,7 +690,7 @@ addEventListener('resize',()=>{
 let sd=null,sel=-1,sdWon=false,sdWinner='',gm=null;
 const sdTd=[],gmTd=[],sdBb=[],peerSel=new Map();
 const cn=i=>{const a=String.fromCharCode(65+i%26);return i<26?a:String.fromCharCode(64+Math.floor(i/26))+a};
-const SW=[46,...Array(9).fill(28),28,...Array(15).fill(28),64,64,64,64];
+const SW=[46,...Array(9).fill(28),28,...Array(15).fill(28),28,...Array(12).fill(28),64,64,64,64];
 (function(){
   const t=$('sdt'),cg=document.createElement('colgroup');
   [40,...SW].forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});
@@ -877,7 +862,8 @@ function rkApply(d){
   if(!d||!Array.isArray(d.players)||!Array.isArray(d.table))return;
   rk={st:String(d.st),players:d.players.map(p=>({id:p.id,n:String(p.n).slice(0,20),cnt:p.cnt|0,m:!!p.m})),turn:d.turn|0,
     table:d.table.map(s=>s.map(Number)),pool:d.pool|0,seq:d.seq|0,reason:String(d.reason||''),pts:d.pts||{},
-    winner:d.winner?{id:d.winner.id,n:String(d.winner.n).slice(0,20)}:null,rack:Array.isArray(d.rack)?d.rack.map(Number):null};
+    winner:d.winner?{id:d.winner.id,n:String(d.winner.n).slice(0,20)}:null,rack:Array.isArray(d.rack)?d.rack.map(Number):null,
+    all:d.all&&typeof d.all==='object'?Object.fromEntries(Object.entries(d.all).map(([k,v])=>[k,Array.isArray(v)?v.map(Number):[]])):null};
   rkMsg='';
   if(!rkd||rkd.seq!==rk.seq||!rkMyTurn()){      // 輪到我、且局面沒變時，保留我正在排的牌
     rkd={seq:rk.seq,table:rk.table.map(s=>s.slice()),rack:(rk.rack||[]).slice(),added:new Set()};rkSel=null;
@@ -918,7 +904,7 @@ function rkRows(build,cls){
   const tds=[],skip=new Set();for(let c=0;c<SW.length;c++)tds.push(document.createElement('td'));
   build({td:c=>tds[c],merge:(c,n)=>{tds[c].colSpan=n;for(let k=1;k<n;k++)skip.add(c+k);return tds[c]}});
   tds.forEach((td,c)=>{if(!skip.has(c))tr.appendChild(td)});
-  return tr;
+  tr._tds=tds;return tr;
 }
 function tileEl(id,where){
   const t=tileInfo(id),s=document.createElement('span'),myT=rkMyTurn();
@@ -992,12 +978,30 @@ function paintRk(){
   }));
   const rack=(rkd&&rk&&rk.rack)?rkd.rack.slice().sort((x,y)=>{
     const f=id=>{const t=tileInfo(id);return t.j?9999:rkSort==='num'?t.n*10+t.c:t.c*100+t.n};return f(x)-f(y)||x-y}):[];
-  for(let q=0;q<Math.max(2,Math.ceil(rack.length/25));q++){
+  const rkRowsN=Math.max(2,Math.ceil(rack.length/25)),perRow=rkRowsN===2?Math.max(1,Math.ceil(rack.length/2)):25;   // 牌架分成兩排
+  for(let q=0;q<rkRowsN;q++){
     frag.appendChild(rkRows(r=>{
-      for(let k=0;k<25;k++){const id=rack[q*25+k];if(id==null)continue;const td=r.td(1+k);td.className='rkc';td.appendChild(tileEl(id,'r'))}
+      for(let k=0;k<perRow;k++){const id=rack[q*perRow+k];if(id==null)continue;const td=r.td(1+k);td.className='rkc';td.appendChild(tileEl(id,'r'))}
     },'rkr'));
   }
   for(let k=0;k<30;k++)frag.appendChild(rkRows(()=>{}));
+  /* 觀戰者：在右邊看到每位玩家的牌架 */
+  if(g.st==='play'&&rk&&rk.all){
+    const rows=[...frag.children],lab=rows[3]&&rows[3]._tds[27];
+    if(lab){lab.colSpan=12;lab.className='lab';lab.textContent='玩家牌架（觀戰者可見）';for(let c=28;c<=38;c++)rows[3]._tds[c].remove()}
+    let ri=4;
+    for(const p of g.players){
+      const arr=(rk.all[p.id]||[]).slice().sort((x,y)=>{const f=id=>{const t=tileInfo(id);return t.j?9999:t.c*100+t.n};return f(x)-f(y)||x-y});
+      const pr=Math.max(1,Math.min(12,Math.ceil(arr.length/2)));
+      const h=rows[ri]&&rows[ri]._tds[27];
+      if(h){h.colSpan=12;h.className='rkh';h.style.fontWeight=p.id===g.turn?'700':'400';h.style.color='var(--text)';h.textContent=(p.id===g.turn?'▶ ':'')+p.n+'（'+arr.length+' 張'+(p.m?' ✓':'')+'）';for(let c=28;c<=38;c++)rows[ri]._tds[c].remove()}
+      ri++;
+      for(let q=0;q<2;q++,ri++){
+        const row=rows[ri];if(!row)continue;
+        for(let k=0;k<pr;k++){const id=arr[q*pr+k];if(id==null)continue;const td=row._tds[27+k];td.className='rkc';td.appendChild(tileEl(id,'s'))}
+      }
+    }
+  }
   tb.textContent='';tb.appendChild(frag);
 }
 $('rkb').addEventListener('click',e=>{
@@ -1019,12 +1023,6 @@ function onPeers(list){
   paintSd();fillGmSel();paintTd();
 }
 
-/* ---- 置頂訊息 ---- */
-function onPins(list){
-  pins=(Array.isArray(list)?list:[]).slice(0,5).map(p=>({id:String(p.id||''),n:String(p.n||'').slice(0,20),t:String(p.t||'').slice(0,500),ts:+p.ts||Date.now()}));
-  pinIds=new Set(pins.map(p=>p.id));
-  render(true);
-}
 /* ---- 待辦事項：每人一張便條紙，10 列 ---- */
 const tds=new Map(),tdBox=new Map();
 const tdRows=u=>{let r=tds.get(u);if(!r){r=Array.from({length:10},()=>({t:'',c:0}));tds.set(u,r)}return r};

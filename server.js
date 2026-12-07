@@ -14,13 +14,11 @@ const boards = new Map();   // 房間 -> 畫板 { list, n }
 const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
 const rks = new Map();      // 房間 -> 拉密
-const pins = new Map();      // 房間 -> 置頂訊息
-const mlog = new Map();      // 房間 -> 最近 200 則文字（置頂時用來核對內容）
 const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
 const hists = new Map();    // 房間 -> 最近 10 則訊息（新加入的人可以看到）
 const owners = new Map();   // 照片 id -> 傳送者（只存 id，不存照片內容）
 const MAX_NUMS = 300000;
-const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🙏', '👀', '➕1️⃣', '💩', '閱'];
+const EMOJIS = ['👍','OK', '❤️', '😂', '😮', '😢', '🎉', '🙏', '👀', '➕1️⃣', '💩', '閱'];
 let nextUid = 1;
 const rid = () => crypto.randomUUID().slice(0, 8);
 
@@ -67,14 +65,8 @@ function newSudoku(level) {
 /* ---------- 最近 10 則訊息 ---------- */
 const HIST_N = 10, HIST_IMG = 4 * 1024 * 1024;
 const histFind = (room, id) => (hists.get(room) || []).find(m => m.id === id);
-function mlogPush(room, m) {
-  const l = mlog.get(room) || []; mlog.set(room, l); l.push({ id: m.id, u: m.u, n: m.n, t: m.t, ts: m.ts });
-  while (l.length > 200) l.shift();
-}
-const pinsView = room => ({ type: 'pins', list: (pins.get(room) || []).map(p => ({ id: p.id, n: p.n, t: p.t, ts: p.ts })) });
 const tdView = room => ({ type: 'tdsync', list: [...(todos.get(room) || new Map())].map(([u, r]) => ({ u, rows: r.map(x => [x.t, x.c]) })) });
 function histPush(room, m) {
-  mlogPush(room, m);
   const h = hists.get(room) || []; hists.set(room, h); h.push(m);
   while (h.length > HIST_N) h.shift();
   let bytes = 0; for (const x of h) bytes += x.d ? x.d.length : 0;
@@ -111,7 +103,8 @@ const newRk = () => ({ st: 'lobby', players: [], racks: {}, pool: [], table: [],
 function rkView(g, uid) {
   return { type: 'rk', st: g.st, players: g.players.map(p => ({ id: p.id, n: p.n, cnt: (g.racks[p.id] || []).length, m: g.melded[p.id] ? 1 : 0 })),
     turn: g.st === 'play' && g.players[g.turn] ? g.players[g.turn].id : 0, table: g.table, pool: g.pool.length, seq: g.seq,
-    winner: g.winner, reason: g.reason, pts: g.pts, rack: g.racks[uid] || null };
+    winner: g.winner, reason: g.reason, pts: g.pts, rack: g.racks[uid] || null,
+    all: (g.st === 'play' && !g.players.some(p => p.id === uid)) ? Object.fromEntries(g.players.map(p => [p.id, g.racks[p.id] || []])) : null };   // 沒加入的人（觀戰）看得到所有玩家的牌
 }
 function rkEnd(g, reason, wid) {
   g.st = 'over'; g.reason = reason; g.pts = {};
@@ -234,7 +227,6 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'sdsync', puz: sd0.puz, cells: sd0.cells, won: sd0.won, fresh: 0 }));
   ws.send(JSON.stringify(gmView(gms.get(room))));
   ws.send(JSON.stringify(rkView(rks.get(room), ws.id)));
-  ws.send(JSON.stringify(pinsView(room)));
   ws.send(JSON.stringify(tdView(room)));
   const hv = histView(room);
   if (hv.length) ws.send(JSON.stringify({ type: 'hist', list: hv }));          // 進來前的最近 10 則訊息
@@ -249,7 +241,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.pin || d.gm || d.rk || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.gm || d.rk || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -282,17 +274,6 @@ wss.on('connection', (ws, req) => {
         if (typeof d.td.t === 'string') row.t = d.td.t.slice(0, 60);
         if (d.td.c !== undefined) row.c = d.td.c ? 1 : 0;
         others({ type: 'td', u: ws.id, i, t: row.t, c: row.c });
-      } else if (d.pin) {                      // 置頂訊息
-        const id = d.pin.id; if (typeof id !== 'string' || id.length > 16) return;
-        let l = pins.get(room) || []; pins.set(room, l);
-        if (d.pin.on) {
-          if (l.some(p => p.id === id)) return;
-          const m = (mlog.get(room) || []).find(x => x.id === id);
-          if (!m || !m.t) return;
-          l.push({ id, n: m.n, t: m.t, ts: m.ts });
-          while (l.length > 5) l.shift();
-        } else l = l.filter(p => p.id !== id), pins.set(room, l);
-        send(() => pinsView(room));
       } else if (d.gm) {                       // 五子棋 / 圍棋
         const g = gms.get(room), a = d.gm.a, mine = g.turn === 1 ? g.b : g.w;
         if (a === 'start') {
@@ -445,7 +426,7 @@ wss.on('connection', (ws, req) => {
     const rg = rks.get(room);
     if (rg && rkRemove(rg, ws.id)) rkAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); pins.delete(room); mlog.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); todos.delete(room); }
   });
 });
 
