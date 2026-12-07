@@ -13,10 +13,14 @@ const rooms = new Map();    // 房間 -> 連線集合
 const boards = new Map();   // 房間 -> 畫板 { list, n }
 const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
-const gzs = new Map();      // 房間 -> 猜詞遊戲
+const rks = new Map();      // 房間 -> 拉密
+const pins = new Map();      // 房間 -> 置頂訊息
+const mlog = new Map();      // 房間 -> 最近 200 則文字（置頂時用來核對內容）
+const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
+const hists = new Map();    // 房間 -> 最近 10 則訊息（新加入的人可以看到）
 const owners = new Map();   // 照片 id -> 傳送者（只存 id，不存照片內容）
 const MAX_NUMS = 300000;
-const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🙏', '👀'];
+const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🙏', '👀', '➕1️⃣', '💩', '閱'];
 let nextUid = 1;
 const rid = () => crypto.randomUUID().slice(0, 8);
 
@@ -60,75 +64,74 @@ function newSudoku(level) {
   return { puz: g.join(''), sol: sol.join(''), cells: g.slice(), won: false };
 }
 
-/* ---------- 海龜湯 ---------- */
-// q: 湯面  truth: 湯底  pts: 關鍵點（每組命中任一個詞就算猜到該點）  hints: 依序給的提示
-const PUZZLES = [
-  { q: '一位上班族住在大樓的 20 樓。每天下班回家，他搭電梯只會按到 12 樓，再走樓梯爬上去。只有下雨天，或是電梯裡還有其他人的時候，他才會直接搭到 20 樓。這是為什麼？',
-    truth: '他的個子很矮，只搆得到 12 樓的按鈕，按不到 20 樓。下雨天他帶著雨傘，可以用傘去按；電梯裡有其他人的時候，就請對方幫忙按。',
-    pts: [['矮', '身高', '個子', '個頭', '小孩', '兒童', '侏儒', '不夠高', '不高'],
-          ['按鈕', '按鍵', '樓層鍵', '樓層鈕', '按不到', '搆不到', '構不到', '夠不到', '碰不到', '摸不到'],
-          ['雨傘', '傘'],
-          ['別人', '有人', '幫忙', '旁人', '陌生人', '乘客', '請人', '他人']],
-    hints: ['這件事和他的身體條件有關', '問題出在電梯裡的某樣東西，他「碰不到」', '下雨天，他身上多了一樣隨身物品', '電梯裡有別人的時候，他多了一個「幫手」'] },
-  { q: '一個男人推著他的車子來到一間旅館門口，沒多久，他就破產了。發生了什麼事？',
-    truth: '他在玩大富翁（Monopoly）。他的棋子是一台小汽車，走到了別人蓋有旅館的地產，付不出高額的過路費，因此破產。',
-    pts: [['大富翁', 'monopoly', '桌遊', '棋盤', '地產'],
-          ['棋子', '小汽車', '汽車棋', '模型', '玩具', '遊戲'],
-          ['過路費', '租金', '付不出', '付不起', '房租', '要付錢', '住宿費', '過夜費']],
-    hints: ['他並不是在真實的街道上', '「車」和「旅館」都不是真的', '這是一種很多人圍著桌子玩的遊戲', '遊戲中，走到別人的地產要付錢'] },
-  { q: '一個男人死在荒涼的沙漠中，手裡握著一根燒過的火柴，身上沒有任何傷口，附近也沒有其他足跡。他為什麼會死在那裡？',
-    truth: '他和幾位同伴搭熱氣球飛越沙漠，氣球太重快要墜落，大家把能丟的東西都丟光了還是不夠，最後只好抽火柴決定誰要跳下去。他抽到了燒過的短火柴，只好跳下去，結果死在沙漠中。',
-    pts: [['熱氣球', '氣球', '飛機', '直升機', '空中', '高空', '天上', '飛行'],
-          ['太重', '超重', '過重', '重量', '減輕', '載不動', '墜落', '要掉下'],
-          ['抽籤', '抽火柴', '抽到', '犧牲', '跳下', '跳出', '被迫', '抽短']],
-    hints: ['他不是自己走進沙漠的', '沒有足跡，因為他是從高處來的', '他不是唯一遇到麻煩的人，還有同伴', '火柴在這裡是一種「決定方式」'] },
-  { q: '一位女士對她的丈夫開了一槍，接著把他按進水裡五分鐘，最後再把他吊起來。然後，兩個人一起開心地吃了晚餐。為什麼？',
-    truth: '這位女士是攝影師。她用相機「拍」了丈夫的照片（開槍），再把底片放進顯影液裡沖洗（按進水裡），最後把洗好的照片掛起來晾乾（吊起來）。',
-    pts: [['攝影', '拍照', '照相', '相機', '底片', '照片'],
-          ['沖洗', '顯影', '洗照片', '暗房', '藥水', '洗出', '洗相片', '泡水', '泡在水'],
-          ['晾', '吊', '掛', '夾子', '曬']],
-    hints: ['「開槍」並不是真的用槍', '她在做的是一種創作和記錄的工作', '被按進水裡、被吊起來的，其實不是人', '水是用來洗東西的，被洗的是「影像」'] },
-  { q: '一個男人走進酒吧，向酒保要一杯水。酒保卻突然拿出一把槍指著他。男人說了聲「謝謝」，就轉身離開了。',
-    truth: '男人一直在打嗝，所以想喝水止嗝。酒保發現後，改用另一個更快的方法：突然拿槍嚇他，讓他受到驚嚇、嗝就停了。男人因此道謝離開。',
-    pts: [['打嗝', '嗝'],
-          ['嚇', '驚嚇', '嚇到', '嚇一跳', '突然'],
-          ['治', '治療', '止住', '停止', '好了', '消失', '不再']],
-    hints: ['男人的身體有一個小小的狀況', '他要水是想解決那個狀況', '酒保知道一個更快的方法', '那個方法需要「突然」的感覺'] },
-  { q: '一個人倒在空曠的田野裡，身邊有一個沒有被打開的包。他沒有被任何人攻擊，也沒有生病。',
-    truth: '他是一名跳傘者，從飛機上跳下，但背上的降落傘包沒有打開，因此摔落在田野中。',
-    pts: [['跳傘', '降落傘', '傘包', '傘'],
-          ['飛機', '高空', '空中', '天上', '掉下', '墜落', '跳下', '摔'],
-          ['沒打開', '沒有打開', '沒張開', '故障', '失靈', '打不開', '沒開']],
-    hints: ['他是從高處來的', '那個「包」是專門為高處設計的裝備', '包沒有打開，是這件事的關鍵'] },
-  { q: '一個人走進商店問老闆：「這個多少錢？」老闆說：「一個一元。」「那十二個呢？」「兩元。」「那一百四十四個呢？」「三元。」請問他在買什麼？',
-    truth: '他在買門牌號碼的數字。每一個「數字」收一元：1 有 1 個數字、12 有 2 個、144 有 3 個，所以價格分別是一元、兩元、三元。',
-    pts: [['門牌', '號碼', '數字', '牌號', '數目字', '阿拉伯數字'],
-          ['位數', '幾位', '每個數字', '每一個數字', '按數字', '一個數字', '字數', '幾個數字', '幾個字']],
-    hints: ['價錢和東西的「數量」不是成正比', '1、12、144，看看它們「寫出來」的樣子', '老闆是按「某個東西的個數」計價', '想想貼在家門口的東西'] },
-  { q: '一對雙胞胎姐妹，姐姐比妹妹大了一歲。這是怎麼回事？',
-    truth: '她們在跨年的午夜前後出生。姐姐在 12 月 31 日深夜出生，妹妹在幾分鐘後、新年的 1 月 1 日出生，所以兩人的出生年份不同，算起來差了一歲。',
-    pts: [['跨年', '新年', '除夕', '12月31', '十二月三十一', '午夜', '零點', '半夜', '凌晨', '深夜'],
-          ['不同年', '隔年', '前一年', '後一年', '兩年', '年份', '出生年', '1月1', '一月一']],
-    hints: ['她們出生的時間點很特別', '兩人相差的時間不到一天', '和「年」的交界有關'] },
-];
-const normA = s => String(s).replace(/[\s　，。,.!！?？「」『』'"、：:；;]/g, '').toLowerCase()
-  .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-function newGz(prev) {
-  const used = prev ? prev.used : new Set(), scores = prev ? prev.scores : Object.create(null);
-  let pool = PUZZLES.map((_, i) => i).filter(i => !used.has(i));
-  if (!pool.length) { used.clear(); pool = PUZZLES.map((_, i) => i); }
-  const idx = pool[Math.floor(Math.random() * pool.length)]; used.add(idx);
-  return { p: PUZZLES[idx], given: 0, rows: [], buzz: null, solved: false, used, scores };
+/* ---------- 最近 10 則訊息 ---------- */
+const HIST_N = 10, HIST_IMG = 4 * 1024 * 1024;
+const histFind = (room, id) => (hists.get(room) || []).find(m => m.id === id);
+function mlogPush(room, m) {
+  const l = mlog.get(room) || []; mlog.set(room, l); l.push({ id: m.id, u: m.u, n: m.n, t: m.t, ts: m.ts });
+  while (l.length > 200) l.shift();
 }
-const gzView = (g, fresh) => ({ type: 'gzsync', q: g.p.q, tot: g.p.pts.length, rows: g.rows,
-  buzz: g.buzz ? { id: g.buzz.id, n: g.buzz.n, ms: Math.max(0, g.buzz.end - Date.now()) } : null,
-  solved: g.solved, scores: g.scores, fresh: fresh ? 1 : 0 });
-function gzRelease(room, id) {
-  const g = gzs.get(room), set = rooms.get(room);
-  if (!g || !g.buzz || g.buzz.id !== id) return;
-  clearTimeout(g.buzz.timer); g.buzz = null;
-  if (g.rows.length && g.rows[g.rows.length - 1].st === 'typing') g.rows.pop();
-  if (set) for (const c of set) if (c.readyState === 1) c.send(JSON.stringify({ type: 'gzr' }));
+const pinsView = room => ({ type: 'pins', list: (pins.get(room) || []).map(p => ({ id: p.id, n: p.n, t: p.t, ts: p.ts })) });
+const tdView = room => ({ type: 'tdsync', list: [...(todos.get(room) || new Map())].map(([u, r]) => ({ u, rows: r.map(x => [x.t, x.c]) })) });
+function histPush(room, m) {
+  mlogPush(room, m);
+  const h = hists.get(room) || []; hists.set(room, h); h.push(m);
+  while (h.length > HIST_N) h.shift();
+  let bytes = 0; for (const x of h) bytes += x.d ? x.d.length : 0;
+  for (const x of h) { if (bytes <= HIST_IMG) break; if (x.d) { bytes -= x.d.length; x.d = null; x.del = 1; } }   // 照片太多時，先丟最舊的照片內容
+}
+const histView = room => (hists.get(room) || []).map(m => ({ id: m.id, u: m.u, n: m.n, t: m.t, d: m.d, del: m.del ? 1 : 0, ts: m.ts,
+  rx: Object.entries(m.rx).map(([e, o]) => [e, Object.entries(o).map(([u, n]) => [Number(u), n])]), notes: m.notes }));
+
+/* ---------- 拉密 Rummikub ---------- */
+// 牌 id：0–51、52–103 各是 4 色 × 1–13（共兩副），104、105 是鬼牌
+const tInfo = id => id >= 104 ? { j: true, c: -1, n: 0 } : { j: false, c: ((id % 52) / 13) | 0, n: (id % 13) + 1 };
+function rkAnalyze(ids) {                      // 一組牌是否合規（順序不拘），並算出點數
+  const L = ids.length;
+  if (L < 3 || L > 13) return { ok: false };
+  const nj = ids.map(tInfo).filter(x => !x.j);
+  if (!nj.length) return { ok: false };
+  let best = null;
+  if (L <= 4 && nj.every(x => x.n === nj[0].n) && new Set(nj.map(x => x.c)).size === nj.length)
+    best = { ok: true, val: nj[0].n * L };     // 同數字、不同顏色
+  if (nj.every(x => x.c === nj[0].c)) {        // 同顏色連號
+    const ns = nj.map(x => x.n);
+    if (new Set(ns).size === ns.length) {
+      const m = Math.min(...ns), M = Math.max(...ns);
+      if (M - m + 1 <= L) {
+        const lo = Math.max(1, M - L + 1), hi = Math.min(m, 14 - L);
+        if (lo <= hi) { const val = L * hi + L * (L - 1) / 2; if (!best || val > best.val) best = { ok: true, val }; }
+      }
+    }
+  }
+  return best || { ok: false };
+}
+const rkPts = rack => rack.reduce((a, id) => a + (id >= 104 ? 30 : tInfo(id).n), 0);
+const newRk = () => ({ st: 'lobby', players: [], racks: {}, pool: [], table: [], turn: 0, melded: {}, seq: 0, passes: 0, winner: null, reason: '', pts: {} });
+function rkView(g, uid) {
+  return { type: 'rk', st: g.st, players: g.players.map(p => ({ id: p.id, n: p.n, cnt: (g.racks[p.id] || []).length, m: g.melded[p.id] ? 1 : 0 })),
+    turn: g.st === 'play' && g.players[g.turn] ? g.players[g.turn].id : 0, table: g.table, pool: g.pool.length, seq: g.seq,
+    winner: g.winner, reason: g.reason, pts: g.pts, rack: g.racks[uid] || null };
+}
+function rkEnd(g, reason, wid) {
+  g.st = 'over'; g.reason = reason; g.pts = {};
+  for (const p of g.players) g.pts[p.id] = rkPts(g.racks[p.id] || []);
+  if (wid == null) { let best = null; for (const p of g.players) if (!best || g.pts[p.id] < g.pts[best.id]) best = p; wid = best && best.id; }
+  const w = g.players.find(p => p.id === wid);
+  g.winner = w ? { id: w.id, n: w.n } : null;
+}
+function rkRemove(g, id) {                     // 玩家離開（或斷線）
+  const i = g.players.findIndex(p => p.id === id);
+  if (i < 0) return false;
+  if (g.st === 'play') {
+    const rack = g.racks[id] || [];
+    delete g.racks[id]; delete g.melded[id];
+    g.players.splice(i, 1);
+    if (g.players.length < 2) { g.st = 'over'; g.reason = 'left'; g.winner = null; g.pts = {}; }
+    else { g.pool = shuf(g.pool.concat(rack)); if (i < g.turn) g.turn--; else if (g.turn >= g.players.length) g.turn = 0; g.passes = 0; }
+    g.seq++;
+  } else g.players.splice(i, 1);
+  return true;
 }
 
 /* ---------- 五子棋 / 圍棋 ---------- */
@@ -209,7 +212,8 @@ wss.on('connection', (ws, req) => {
   if (!board) boards.set(room, board = { list: [], n: 0 });
   if (!sudokus.has(room)) sudokus.set(room, newSudoku('easy'));
   if (!gms.has(room)) gms.set(room, newGm());
-  if (!gzs.has(room)) gzs.set(room, newGz(null));
+  if (!rks.has(room)) rks.set(room, newRk());
+  if (!todos.has(room)) todos.set(room, new Map());
 
   const used = new Set([...set].map(c => c.ci)); let ci = 0; while (used.has(ci)) ci++;
   ws.room = room;
@@ -221,6 +225,7 @@ wss.on('connection', (ws, req) => {
   }
   ws.id = nextUid++; ws.ci = ci; ws.name = name; ws.alive = true; ws.stamps = []; ws.dstamps = [];
   set.add(ws);
+  todos.get(room).set(ws.id, Array.from({ length: 10 }, () => ({ t: '', c: 0 })));
   ws.on('pong', () => { ws.alive = true; });
   ws.send(JSON.stringify({ type: 'hi', id: ws.id }));
   sendPeers(set);
@@ -228,9 +233,14 @@ wss.on('connection', (ws, req) => {
   const sd0 = sudokus.get(room);
   ws.send(JSON.stringify({ type: 'sdsync', puz: sd0.puz, cells: sd0.cells, won: sd0.won, fresh: 0 }));
   ws.send(JSON.stringify(gmView(gms.get(room))));
-  ws.send(JSON.stringify(gzView(gzs.get(room), 0)));
+  ws.send(JSON.stringify(rkView(rks.get(room), ws.id)));
+  ws.send(JSON.stringify(pinsView(room)));
+  ws.send(JSON.stringify(tdView(room)));
+  const hv = histView(room);
+  if (hv.length) ws.send(JSON.stringify({ type: 'hist', list: hv }));          // 進來前的最近 10 則訊息
 
   const send = fn => { for (const c of set) if (c.readyState === 1) c.send(JSON.stringify(fn(c))); };
+  const rkAll = () => { const g = rks.get(room); for (const c of set) if (c.readyState === 1) c.send(JSON.stringify(rkView(g, c.id))); };
   const others = m => { const s = JSON.stringify(m); for (const c of set) if (c !== ws && c.readyState === 1) c.send(s); };
 
   ws.on('message', raw => {
@@ -239,7 +249,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.gm || d.gz || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.pin || d.gm || d.rk || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -263,7 +273,26 @@ wss.on('connection', (ws, req) => {
       } else if (d.rx) {
         const { id, e, on } = d.rx;
         if (typeof id !== 'string' || id.length > 16 || !EMOJIS.includes(e)) return;
+        const hm = histFind(room, id);
+        if (hm) { if (on) (hm.rx[e] || (hm.rx[e] = {}))[ws.id] = ws.name; else if (hm.rx[e]) { delete hm.rx[e][ws.id]; if (!Object.keys(hm.rx[e]).length) delete hm.rx[e]; } }
         send(() => ({ type: 'rx', id, e, u: ws.id, n: ws.name, on: on ? 1 : 0 }));
+      } else if (d.td) {                       // 待辦便條紙：只能改自己的
+        const i = Number(d.td.i), row = (todos.get(room).get(ws.id) || [])[i];
+        if (!row || !Number.isInteger(i)) return;
+        if (typeof d.td.t === 'string') row.t = d.td.t.slice(0, 60);
+        if (d.td.c !== undefined) row.c = d.td.c ? 1 : 0;
+        others({ type: 'td', u: ws.id, i, t: row.t, c: row.c });
+      } else if (d.pin) {                      // 置頂訊息
+        const id = d.pin.id; if (typeof id !== 'string' || id.length > 16) return;
+        let l = pins.get(room) || []; pins.set(room, l);
+        if (d.pin.on) {
+          if (l.some(p => p.id === id)) return;
+          const m = (mlog.get(room) || []).find(x => x.id === id);
+          if (!m || !m.t) return;
+          l.push({ id, n: m.n, t: m.t, ts: m.ts });
+          while (l.length > 5) l.shift();
+        } else l = l.filter(p => p.id !== id), pins.set(room, l);
+        send(() => pinsView(room));
       } else if (d.gm) {                       // 五子棋 / 圍棋
         const g = gms.get(room), a = d.gm.a, mine = g.turn === 1 ? g.b : g.w;
         if (a === 'start') {
@@ -300,45 +329,67 @@ wss.on('connection', (ws, req) => {
           g.over = true; g.reason = 'resign'; g.winner = ws.id === g.b ? 2 : 1;
           send(() => gmView(g));
         }
-      } else if (d.gz) {                       // 海龜湯
-        const g = gzs.get(room), a = d.gz.a;
-        if (a === 'buzz') {
-          if (g.solved || g.buzz) return;
-          const timer = setTimeout(() => gzRelease(room, ws.id), 20000);
-          g.buzz = { id: ws.id, n: ws.name, end: now + 20000, timer };
-          g.rows.push({ n: ws.name, a: '', st: 'typing', h: '' });
-          send(() => ({ type: 'gzb', id: ws.id, n: ws.name, ms: 20000 }));
-        } else if (a === 'ans') {
-          if (!g.buzz || g.buzz.id !== ws.id || typeof d.gz.t !== 'string') return;
-          const text = d.gz.t.trim().slice(0, 120); if (!text) return;
-          clearTimeout(g.buzz.timer); g.buzz = null;
-          const nt = normA(text), tot = g.p.pts.length;
-          const hit = g.p.pts.filter(grp => grp.some(k => nt.includes(normA(k)))).length;
-          const row = g.rows[g.rows.length - 1]; row.a = text;
-          if (hit === tot) {                       // 全部關鍵點都猜到：答對，劃一槓
-            row.st = 'ok'; g.solved = true;
-            g.scores[ws.name] = (g.scores[ws.name] || 0) + 1;
-            g.rows.push({ n: '湯底', a: g.p.truth, st: 'reveal', h: '' });
-            send(() => ({ type: 'gzo', a: text, truth: g.p.truth, scores: g.scores }));
-          } else {                                 // 還沒猜全：叉叉，並給下一個提示
-            row.st = 'wrong'; row.hit = hit; row.tot = tot;
-            row.h = g.given < g.p.hints.length ? g.p.hints[g.given++] : '';
-            send(() => ({ type: 'gzw', a: text, h: row.h, hit, tot }));
+      } else if (d.rk) {                       // 拉密
+        const g = rks.get(room), a = d.rk.a, mi = g.players.findIndex(p => p.id === ws.id);
+        const err = m => ws.send(JSON.stringify({ type: 'rkerr', m }));
+        if (a === 'join') {
+          if (g.st === 'play' || mi >= 0 || g.players.length >= 4) return;
+          g.players.push({ id: ws.id, n: ws.name }); rkAll();
+        } else if (a === 'leave') {
+          if (rkRemove(g, ws.id)) rkAll();
+        } else if (a === 'deal') {             // 發牌：2～4 位玩家，每人 14 張
+          if (g.st === 'play' || mi < 0 || g.players.length < 2 || g.players.length > 4) return;
+          const ids = shuf([...Array(106).keys()]);
+          g.racks = {}; for (const p of g.players) g.racks[p.id] = ids.splice(0, 14);
+          g.pool = ids; g.table = []; g.melded = {}; g.passes = 0; g.winner = null; g.reason = ''; g.pts = {};
+          g.turn = Math.floor(Math.random() * g.players.length); g.st = 'play'; g.seq++;
+          rkAll();
+        } else if (a === 'draw') {             // 摸一張牌，結束回合（牌堆空了就是跳過）
+          if (g.st !== 'play' || mi !== g.turn) return;
+          if (g.pool.length) { g.racks[ws.id].push(g.pool.pop()); g.passes = 0; } else g.passes++;
+          if (g.passes >= g.players.length) rkEnd(g, 'blocked');
+          else g.turn = (g.turn + 1) % g.players.length;
+          g.seq++; rkAll();
+        } else if (a === 'play') {             // 結束回合：送來整張桌面的新排法，由伺服器檢查
+          if (g.st !== 'play' || mi !== g.turn) return;
+          const tb = d.rk.t;
+          if (!Array.isArray(tb) || tb.length > 60 || tb.some(x => !Array.isArray(x) || x.length > 13)) return err('資料格式錯誤');
+          const rack = g.racks[ws.id], old = new Set(g.table.flat()), rackSet = new Set(rack), seen = new Set();
+          for (const x of tb) for (const id of x) {
+            if (!Number.isInteger(id) || id < 0 || id > 105 || seen.has(id) || !(old.has(id) || rackSet.has(id))) return err('牌的資料不一致，請按「還原」重來');
+            seen.add(id);
           }
-        } else if (a === 'reveal') {               // 放棄，公布湯底（不計分）
-          if (g.solved || g.buzz) return;
-          g.solved = true; g.rows.push({ n: '湯底', a: g.p.truth, st: 'reveal', h: '' });
-          send(() => ({ type: 'gzv', truth: g.p.truth }));
-        } else if (a === 'next') {
-          if (!g.solved) return;
-          const ng = newGz(g); gzs.set(room, ng); send(() => gzView(ng, 1));
+          for (const id of old) if (!seen.has(id)) return err('桌上的牌不能拿回牌架，必須全部留在桌上');
+          const placed = [...seen].filter(id => !old.has(id));
+          if (!placed.length) return err('請至少打出一張牌；打不出就按「摸牌」');
+          const info = tb.map(rkAnalyze), bad = info.findIndex(x => !x.ok);
+          if (bad >= 0) return err('第 ' + (bad + 1) + ' 組不合規則（要同色連號，或同數字不同色，至少 3 張）');
+          if (!g.melded[ws.id]) {              // 第一次出牌：只能用自己的牌、且合計 30 點以上
+            const left = g.table.map(x => [...x].sort((p, q) => p - q).join(',')); let pts = 0;
+            for (let k = 0; k < tb.length; k++) {
+              const at = left.indexOf([...tb[k]].sort((p, q) => p - q).join(','));
+              if (at >= 0) { left.splice(at, 1); continue; }                   // 原封不動的舊組
+              if (tb[k].some(id => old.has(id))) return err('第一次出牌不能動用桌上已有的牌');
+              pts += info[k].val;
+            }
+            if (left.length) return err('第一次出牌不能動用桌上已有的牌');
+            if (pts < 30) return err('第一次出牌要合計 30 點以上（目前 ' + pts + ' 點）');
+            g.melded[ws.id] = true;
+          }
+          g.table = tb.map(x => x.slice());
+          g.racks[ws.id] = rack.filter(id => !seen.has(id));
+          g.passes = 0;
+          if (!g.racks[ws.id].length) rkEnd(g, 'win', ws.id); else g.turn = (g.turn + 1) % g.players.length;
+          g.seq++; rkAll();
         }
       } else if (d.nt) {                       // 新增附註
         const id = d.nt.id, text = typeof d.nt.t === 'string' ? d.nt.t.trim().slice(0, 200) : '';
         if (typeof id !== 'string' || id.length > 16 || !text) return;
+        const hm = histFind(room, id); if (hm) hm.notes.push({ u: ws.id, n: ws.name, t: text });
         send(() => ({ type: 'nt', id, u: ws.id, n: ws.name, t: text }));
       } else if (d.ntd) {                      // 刪除自己的附註
         if (typeof d.ntd.id !== 'string' || d.ntd.id.length > 16) return;
+        const hm = histFind(room, d.ntd.id); if (hm) hm.notes = hm.notes.filter(x => x.u !== ws.id);
         send(() => ({ type: 'ntd', id: d.ntd.id, u: ws.id }));
       }
       return;
@@ -359,7 +410,11 @@ wss.on('connection', (ws, req) => {
       return;
     }
     if (typeof d.del === 'string') {           // 刪除自己傳的照片
-      if (owners.get(d.del) === ws) { owners.delete(d.del); send(() => ({ type: 'del', id: d.del })); }
+      if (owners.get(d.del) === ws) {
+        owners.delete(d.del);
+        const hm = histFind(room, d.del); if (hm) { hm.d = null; hm.del = 1; }
+        send(() => ({ type: 'del', id: d.del }));
+      }
       return;
     }
     if (typeof d.t === 'string' || typeof d.img === 'string') {   // 一則訊息：文字、照片，或兩者一起
@@ -373,24 +428,24 @@ wss.on('connection', (ws, req) => {
       if (!text && !img) return;
       const id = rid();
       if (img) owners.set(id, ws);
-      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, me: c === ws }));
+      histPush(room, { id, u: ws.id, n: ws.name, t: text, d: img, del: 0, ts: now, rx: {}, notes: [] });
+      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, ts: now, me: c === ws }));
     }
   });
 
   ws.on('close', () => {
     set.delete(ws);
+    if (todos.has(room)) todos.get(room).delete(ws.id);
     for (const [id, w] of owners) if (w === ws) owners.delete(id);
     const g = gms.get(room);
     if (g && g.active && !g.over && (g.b === ws.id || g.w === ws.id)) {   // 玩家離開：對局結束
       g.over = true; g.reason = 'left'; g.win = null;
       const m = JSON.stringify(gmView(g)); for (const c of set) if (c.readyState === 1) c.send(m);
     }
-    gzRelease(room, ws.id);
+    const rg = rks.get(room);
+    if (rg && rkRemove(rg, ws.id)) rkAll();
     if (set.size) sendPeers(set);
-    else {
-      const z = gzs.get(room); if (z && z.buzz) clearTimeout(z.buzz.timer);
-      rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); gzs.delete(room);
-    }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); pins.delete(room); mlog.delete(room); todos.delete(room); }
   });
 });
 
