@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>活頁簿1 - Excel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23217346'/%3E%3Cpath d='M7 9h18v14H7zM7 14h18M7 19h18M13 9v14M19 9v14' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#fff;--cell:#fff;--hdr:#f3f3f3;--line:#d4d4d4;--text:#222;--mute:#666;--green:#217346;--sel:#e8f2ec;--ribbon:#f7f7f7;color-scheme:light}
@@ -17,6 +18,22 @@ body{background:var(--bg);color:var(--text);font:13px/1.3 "Segoe UI","Microsoft 
 .tabs{display:flex;gap:2px;background:var(--green);padding:0 8px;color:#fff;overflow-x:auto;white-space:nowrap}
 .tabs span{padding:5px 10px;font-size:12px}
 .tabs .on{background:var(--ribbon);color:var(--green);border-radius:3px 3px 0 0}
+.title .qa{opacity:.9;font-size:14px;letter-spacing:2px}
+.title .ttl{margin-left:auto;font-weight:400}
+.ribbon.rbx{align-items:stretch;gap:0;padding:6px 6px 0;color:var(--text);min-height:92px}
+.rg{display:flex;flex-direction:column;justify-content:space-between;padding:0 12px;border-right:1px solid var(--line);flex:none}
+.rg:last-of-type{border-right:0}
+.rgb{display:flex;gap:6px;align-items:flex-start;flex:1}
+.rgl{text-align:center;color:var(--mute);font-size:11px;padding:3px 0 4px}
+.rgc{display:flex;flex-direction:column;gap:4px}
+.rgr{display:flex;gap:7px;align-items:center;white-space:nowrap;font-size:12px;min-height:20px}
+.rgr.box{gap:6px}
+.rbig{width:42px;height:48px;border:1px solid var(--line);background:var(--cell);margin:2px 4px 0 0;display:flex}
+.rbl{display:flex;flex-direction:column;align-items:center;font-size:12px;margin-top:50px;position:absolute}
+.rin{border:1px solid var(--line);background:var(--cell);padding:1px 6px;font-size:12px;min-width:30px}
+.rgr i{font-style:normal;color:#555}
+#rb1 .tb{margin:0 4px 0 0;align-self:center}
+
 .ribbon{background:var(--ribbon);border-bottom:1px solid var(--line);padding:6px 10px;display:flex;gap:16px;color:var(--mute);font-size:12px;overflow-x:auto;white-space:nowrap}
 .fbar{display:flex;align-items:center;border-bottom:1px solid var(--line);background:var(--bg)}
 #nb{width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0;color:var(--text)}
@@ -214,9 +231,9 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 </style>
 </head>
 <body>
-<div class="title"><b>活頁簿1</b><span>— 已儲存</span></div>
-<div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span></div>
-<div class="ribbon" id="rb1"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>
+<div class="title" id="ttlbar"></div>
+<div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span><span>說明</span></div>
+<div class="ribbon rbx" id="rb1"></div>
 <div class="ribbon" id="rb2" style="display:none">
 <div class="fc" id="fcw"><button id="fcb" title="筆刷顏色"><span class="fa">A</span><i id="fbar2"></i></button><button id="fcd" title="選擇顏色">▾</button><div id="pal"></div></div>
 <button class="tb on" id="tbrush">✏️ 筆刷</button><button class="tb" id="ters">🧽 橡皮擦</button>
@@ -229,7 +246,7 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 <button class="tb" id="sdnew">🗎 新遊戲</button><span id="sdmsg"></span>
 </div>
 <div class="ribbon" id="rb4" style="display:none"><span>每個人一張便條紙，10 列；只能編輯自己的，勾選代表完成</span></div>
-<div class="ribbon" id="rb5" style="display:none;align-items:center;color:var(--text)"><button class="tb" id="cnext">🔄 換一批</button><span id="cinfo"></span></div>
+<div class="ribbon" id="rb5" style="display:none;align-items:center;color:var(--text)"><button class="tb" id="cnext">🔄 重新整理</button><span id="cinfo"></span></div>
 <div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><span id="pend" style="display:none"><img id="pimg" alt=""><button id="pclr" title="移除照片">✕</button></span><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
 <div id="grid"><table id="t"></table></div>
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
@@ -699,7 +716,7 @@ $('tab1').onclick=()=>showSheet(1);
 $('tab2').onclick=()=>showSheet(2);
 $('tab3').onclick=()=>showSheet(3);
 $('tab4').onclick=()=>{showSheet(4);paintTd()};
-$('tab5').onclick=()=>{showSheet(5);if(!cmLoaded)cmLoad(0)};
+$('tab5').onclick=()=>{showSheet(5);if(!cmLoaded)cmLoad()};
 let rzT=0;
 addEventListener('resize',()=>{
   if(sheet===2)fit();
@@ -1089,50 +1106,43 @@ function paintTd(){
   }
   for(const [u,b] of tdBox)if(peers.has(u))for(let i=0;i<10;i++)tdFill(b,i,tdRows(u)[i],u===myId);
 }
-/* ---- 競品資料分析：Threads 熱門文章（每人各自看，一批 15 篇） ---- */
-let cmLoaded=false,cmBatch=0,cmBusy=false;
-const CW=[46,110,520,260,170,70];
+/* ---- 競品資料分析：今日台灣熱門新聞（一列一則，右邊是新聞連結） ---- */
+let cmLoaded=false,cmBusy=false;
+const CW=[46,620,90,200];
 function cmShell(){
   const t=$('ct');t.textContent='';
   const cg=document.createElement('colgroup');[40,...CW].forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});t.appendChild(cg);
   const th=document.createElement('thead'),hr=document.createElement('tr');hr.appendChild(document.createElement('th'));
   CW.forEach((_,c)=>{const h=document.createElement('th');h.textContent=cn(c);hr.appendChild(h)});th.appendChild(hr);t.appendChild(th);
   const tb=document.createElement('tbody');t.appendChild(tb);
-  const r=document.createElement('tr'),rh=document.createElement('th');rh.textContent=1;r.appendChild(rh);
-  ['#','作者','文章內容','照片','命中關鍵字','讚'].forEach(x=>{const d=document.createElement('td');d.className='h';d.textContent=x;r.appendChild(d)});
-  tb.appendChild(r);return tb;
+  cmRow(tb,1,[cmTd('#','h'),cmTd('今日台灣熱門事件（標題）','h'),cmTd('媒體數','h'),cmTd('新聞連結','h')]);
+  return tb;
 }
 function cmRow(tb,n,cells){
   const r=document.createElement('tr'),h=document.createElement('th');h.textContent=n;r.appendChild(h);
   cells.forEach(c=>r.appendChild(c));tb.appendChild(r);return r;
 }
 const cmTd=(txt,cls)=>{const d=document.createElement('td');if(cls)d.className=cls;if(txt!=null)d.textContent=txt;return d};
-async function cmLoad(b){
-  if(cmBusy)return;cmBusy=true;cmBatch=b;
+async function cmLoad(){
+  if(cmBusy)return;cmBusy=true;
   $('cnext').disabled=true;$('cinfo').textContent='讀取中…';
-  const tb=cmShell();
-  cmRow(tb,2,[cmTd(''),cmTd(''),cmTd('正在抓取 Threads 熱門文章，請稍候…'),cmTd(''),cmTd(''),cmTd('')]);
+  const tb=cmShell();cmRow(tb,2,[cmTd(''),cmTd('正在整理今日新聞，請稍候…'),cmTd(''),cmTd('')]);
   let d=null;
-  try{const r=await fetch('/api/threads?b='+b,{cache:'no-store'});d=await r.json()}catch{d={ok:false,code:'err',msg:'網路連線失敗'}}
+  try{const r=await fetch('/api/news',{cache:'no-store'});d=await r.json()}catch{d={ok:false,msg:'網路連線失敗'}}
   cmBusy=false;$('cnext').disabled=false;
   const tb2=cmShell();
-  if(!d||!d.ok){
-    cmLoaded=false;$('cinfo').textContent='';
-    const msg=d&&d.code==='notoken'?'尚未設定 Threads 存取權杖（伺服器環境變數 THREADS_TOKEN），所以無法抓文章。設定方式請看說明。':'抓取失敗：'+((d&&d.msg)||'未知錯誤')+'（可稍後按「換一批」重試）';
-    cmRow(tb2,2,[cmTd(''),cmTd(''),cmTd(msg),cmTd(''),cmTd(''),cmTd('')]);return;
-  }
-  cmLoaded=true;cmBatch=d.page-1;
-  $('cinfo').textContent='第 '+d.page+' / '+d.pages+' 批　共 '+d.total+' 篇　關鍵字：'+d.kw.join('、');
+  if(!d||!d.ok){cmLoaded=false;$('cinfo').textContent='';cmRow(tb2,2,[cmTd(''),cmTd('抓取失敗：'+((d&&d.msg)||'未知錯誤')+'（可稍後按「重新整理」重試）'),cmTd(''),cmTd('')]);return}
+  cmLoaded=true;
+  const tm=new Date(+d.at||Date.now());
+  $('cinfo').textContent='共 '+d.list.length+' 則（依報導媒體數排序）　更新於 '+hm(tm.getTime());
   d.list.forEach((p,i)=>{
-    const tx_=cmTd(null,'ctx');tx_.appendChild(document.createTextNode(String(p.text)));
-    if(typeof p.link==='string'&&/^https:\/\//.test(p.link)){tx_.appendChild(document.createElement('br'));const a=document.createElement('a');a.href=p.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent='開啟原文';tx_.appendChild(a)}
-    const ph=cmTd(null,'cph');
-    if(typeof p.img==='string'&&/^https:\/\//.test(p.img)){const im=new Image();im.referrerPolicy='no-referrer';im.loading='lazy';im.alt='照片';im.src=p.img;im.onerror=()=>{ph.textContent='（照片無法載入）'};ph.appendChild(im)}
-    cmRow(tb2,i+3-1,[cmTd(String((d.page-1)*15+i+1),'cm'),cmTd(p.user?'@'+p.user:''),tx_,ph,cmTd((p.kws||[]).join('、'),'kw'),cmTd(p.likes?String(p.likes):'','cm')]);
+    const lk=cmTd(null,'cl');
+    if(typeof p.link==='string'&&/^https:\/\//.test(p.link)){const a=document.createElement('a');a.href=p.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent='🔗 '+(p.src||'開啟新聞');lk.appendChild(a)}
+    cmRow(tb2,i+2,[cmTd(String(i+1),'cm'),cmTd(String(p.title)),cmTd(String(p.n|0),'cm'),lk]);
   });
   $('cgrid').scrollTop=0;
 }
-$('cnext').onclick=()=>cmLoad(cmLoaded?cmBatch+1:0);
+$('cnext').onclick=()=>cmLoad();
 /* ---- 截圖（✂）：可拉框選取範圍 ---- */
 let shSrc=null,shScale=1,shRect=null,shDrag=null;
 function jpg(c0){
@@ -1241,9 +1251,9 @@ function buildBoss(){
     t+='<tr><th>'+(i+1)+'</th>'+r.cells.map((v,c)=>{const cl=r.extra[c]?' class="'+r.extra[c]+'"':'';return '<td'+cl+'>'+v+'</td>'}).join('')+'</tr>';
   });
   t+='</tbody></table>';
-  $('boss').innerHTML='<div class="title"><b>2026Q4 銷售彙總</b><span>— 已儲存</span></div>'+
-    '<div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span></div>'+
-    '<div class="ribbon"><span>貼上</span><span>字型 Calibri 11</span><span><b>B</b> <i>I</i> <u>U</u></span><span>對齊方式</span><span>數值</span><span>樣式</span><span>儲存格</span></div>'+
+  $('boss').innerHTML='<div class="title">'+TTLBAR.replace(/資料彙整_\d+\.xlsx/,'2026Q4 銷售彙總.xlsx')+'</div>'+
+    '<div class="tabs"><span>檔案</span><span class="on">常用</span><span>插入</span><span>頁面配置</span><span>公式</span><span>資料</span><span>校閱</span><span>檢視</span><span>說明</span></div>'+
+    '<div class="ribbon rbx">'+RIB+'</div>'+
     '<div class="fbar"><div style="width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0">B5</div><div class="fx">fx</div><div style="flex:1;padding:6px 4px">'+fmt(sales[0][0])+'</div></div>'+
     '<div id="bgrid">'+t+'</div>'+
     '<div class="sheets"><span class="on">彙總</span><span>明細</span><span>圖表</span><span>+</span></div>'+
@@ -1261,6 +1271,16 @@ function toggleBoss(){
   setTitle();
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();toggleBoss()}});
+const RIB='<div class="rg"><div class="rgb"><div class="rgc" style="align-items:center"><div class="rbig" style="font-size:22px;align-items:center;justify-content:center">📋</div><span style="font-size:12px">貼上</span></div><div class="rgc"><div class="rgr">✂ 剪下</div><div class="rgr">⎘ 複製</div><div class="rgr">🖌 複製格式</div></div></div><div class="rgl">剪貼簿</div></div>'+
+'<div class="rg"><div class="rgb"><div class="rgc"><div class="rgr box"><span class="rin" style="width:100px">新細明體</span><span class="rin" style="width:40px">12</span><i>A⁺</i><i>A⁻</i></div><div class="rgr box"><b>B</b><i><em>I</em></i><u>U</u><i>▦</i><i>◧</i><b style="border-bottom:3px solid #d62828;line-height:13px">A</b></div></div></div><div class="rgl">字型</div></div>'+
+'<div class="rg"><div class="rgb"><div class="rgc"><div class="rgr box"><i>⤒</i><i>↕</i><i>⤓</i><i>ab↵</i></div><div class="rgr box"><i>≡</i><i>≡</i><i>≡</i><i>⇥</i><span>⇔ 跨欄置中</span></div></div></div><div class="rgl">對齊方式</div></div>'+
+'<div class="rg"><div class="rgb"><div class="rgc"><div class="rgr"><span class="rin" style="width:100px">通用格式</span></div><div class="rgr box"><i>$</i><i>%</i><i>,</i><i>.0</i><i>.00</i></div></div></div><div class="rgl">數值</div></div>'+
+'<div class="rg"><div class="rgb"><div class="rgc"><div class="rgr">▤ 設定格式化的條件</div><div class="rgr">▦ 格式化為表格</div><div class="rgr">▧ 儲存格樣式</div></div></div><div class="rgl">樣式</div></div>'+
+'<div class="rg"><div class="rgb"><div class="rgc"><div class="rgr">⊞ 插入</div><div class="rgr">⊟ 刪除</div><div class="rgr">▣ 格式</div></div></div><div class="rgl">儲存格</div></div>'+
+'<div class="rg"><div class="rgb"><div class="rgc"><div class="rgr">Σ 自動加總</div><div class="rgr">⇅ 排序與篩選</div><div class="rgr">🔍 尋找與選取</div></div></div><div class="rgl">編輯</div></div>';
+const dd=new Date(),ymd=dd.getFullYear()+String(dd.getMonth()+1).padStart(2,'0')+String(dd.getDate()).padStart(2,'0');
+const TTLBAR='<span class="qa">▣</span><span class="qa">↶</span><span class="qa">↷</span><span class="ttl">資料彙整_'+ymd+'.xlsx - Excel</span>';
+$('rb1').innerHTML=RIB;$('ttlbar').innerHTML=TTLBAR;
 ['rb1','rb2','rb3','rb4','rb5'].forEach(id=>{
   const b=document.createElement('button');b.className='tb shot';b.textContent='✂ 截圖';b.title='截取螢幕畫面並傳送';b.onclick=shot;
   const z=document.createElement('button');z.className='tb boss';z.textContent='切換';z.title='快速切到報表畫面（Esc）';z.onclick=toggleBoss;

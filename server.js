@@ -4,63 +4,58 @@ const page = fs.readFileSync(path.join(__dirname, 'index.html'));
 
 const server = http.createServer((req, res) => {
   if (req.url === '/healthz') return res.end('ok');
-  if (req.url.startsWith('/api/threads')) return threadsApi(req, res);
+  if (req.url.startsWith('/api/news')) return newsApi(req, res);
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(page);
 });
 
-/* ---------- 競品資料分析：Threads 熱門文章（官方 Threads API 關鍵字搜尋） ---------- */
-// 需要在 Render 的 Environment 設定 THREADS_TOKEN（Threads 使用者存取權杖，且 App 要有 threads_keyword_search 權限）
-const TH_KW = ['買一送一', '優惠', '特價', '贈品', '限時優惠', '滿額贈', '免運'];
-const TH_PAGE = 15, TH_TTL = 10 * 60 * 1000;
-let thCache = { at: 0, list: [] }, thBusy = null, thFail = { at: 0, msg: '' };
-async function thSearch(kw, fields) {
-  const u = new URL((process.env.THREADS_BASE || 'https://graph.threads.net') + '/v1.0/keyword_search');
-  u.search = new URLSearchParams({ q: kw, search_type: 'TOP', fields, access_token: process.env.THREADS_TOKEN }).toString();
-  const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.code = j.error && j.error.code; throw e; }
-  return Array.isArray(j.data) ? j.data : [];
-}
-async function thLoad() {
-  const map = new Map(); let lastErr = '';
-  for (const kw of TH_KW) {
-    let data = [];
-    try { data = await thSearch(kw, 'id,text,media_type,media_url,thumbnail_url,permalink,timestamp,username,like_count,reply_count'); }
-    catch (e) {
-      try { data = await thSearch(kw, 'id,text,media_type,media_url,thumbnail_url,permalink,timestamp,username'); }   // 有些欄位不支援時，退回基本欄位
-      catch (e2) { lastErr = e2.message; continue; }
-    }
-    data.forEach((m, i) => {
-      if (!m || !m.id || !m.text) return;
-      const o = map.get(m.id) || { id: String(m.id), text: String(m.text).slice(0, 600), user: String(m.username || '').slice(0, 40), link: '', img: '',
-        ts: m.timestamp || '', likes: Number(m.like_count) || 0, replies: Number(m.reply_count) || 0, kws: new Set(), rank: 0 };
-      if (typeof m.permalink === 'string' && /^https:\/\/(www\.)?threads\.(net|com)\//.test(m.permalink)) o.link = m.permalink;
-      const img = m.media_url || m.thumbnail_url;
-      if (!o.img && typeof img === 'string' && /^https:\/\//.test(img) && m.media_type !== 'TEXT_POST') o.img = img;
-      o.kws.add(kw); o.rank += 30 - i;                       // 搜尋結果越前面（越熱門）分數越高
-      map.set(m.id, o);
-    });
+/* ---------- 競品資料分析：今日台灣熱門新聞（Google 新聞 RSS，免金鑰） ---------- */
+const NEWS_FEEDS = [
+  'https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant',
+  'https://news.google.com/rss/headlines/section/geo/Taiwan?hl=zh-TW&gl=TW&ceid=TW:zh-Hant',
+];
+const NEWS_TTL = 10 * 60 * 1000, NEWS_MAX = 30;
+let newsCache = { at: 0, list: [] }, newsBusy = null, newsFail = { at: 0, msg: '' };
+const unesc = t => String(t).replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+const tag = (x, n) => { const m = new RegExp('<' + n + '[^>]*>([\\s\\S]*?)</' + n + '>').exec(x); return m ? unesc(m[1]) : ''; };
+function parseNews(xml) {
+  const out = [];
+  for (const it of xml.split('<item>').slice(1)) {
+    let title = tag(it, 'title'); const link = tag(it, 'link'), src = tag(it, 'source'), ts = Date.parse(tag(it, 'pubDate'));
+    if (!title || !/^https:\/\//.test(link)) continue;
+    if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
+    const desc = unesc(tag(it, 'description')), outlets = new Set((desc.match(/<font[^>]*>([^<]*)<\/font>/g) || []).map(x => x.replace(/<[^>]+>/g, '')));
+    if (src) outlets.add(src);
+    out.push({ title: title.slice(0, 120), link, src: src.slice(0, 30), ts: Number.isFinite(ts) ? ts : 0, n: Math.max(1, outlets.size) });
   }
-  const list = [...map.values()].map(o => ({ ...o, kws: [...o.kws], score: o.rank + o.kws.size * 25 + Math.log10(1 + o.likes) * 30 }))
-    .sort((a, b) => b.score - a.score);
-  if (!list.length) throw new Error(lastErr || '沒有找到文章');
-  return list;
+  return out;
 }
-async function threadsApi(req, res) {
+async function newsLoad() {
+  const base = process.env.NEWS_BASE, map = new Map(); let err = '';
+  for (const f of NEWS_FEEDS) {
+    try {
+      const r = await fetch(base ? base + new URL(f).pathname + new URL(f).search : f, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      for (const o of parseNews(await r.text())) { const k = o.title.replace(/\s/g, ''); const old = map.get(k); if (!old || o.n > old.n) map.set(k, o); }
+    } catch (e) { err = e.message; }
+  }
+  let list = [...map.values()];
+  const recent = list.filter(o => Date.now() - o.ts < 36 * 3600 * 1000);       // 只留近 36 小時（今日）的新聞；不夠就用全部
+  if (recent.length >= 8) list = recent;
+  list.sort((a, b) => b.n - a.n || b.ts - a.ts);
+  if (!list.length) throw new Error(err || '沒有取得新聞');
+  return list.slice(0, NEWS_MAX);
+}
+async function newsApi(req, res) {   // 路徑沿用 /api/news（前端同一個位置）
   const send = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
-  if (!process.env.THREADS_TOKEN) return send(200, { ok: false, code: 'notoken' });
-  const b = Math.max(0, parseInt(new URL(req.url, 'http://x').searchParams.get('b')) || 0);
-  if (Date.now() - thFail.at < 30000 && !thCache.list.length) return send(200, { ok: false, code: 'err', msg: thFail.msg });   // 失敗後 30 秒內不重打
+  if (Date.now() - newsFail.at < 30000 && !newsCache.list.length) return send(200, { ok: false, msg: newsFail.msg });
   try {
-    if (Date.now() - thCache.at > TH_TTL || !thCache.list.length) {
-      if (!thBusy) thBusy = thLoad().then(l => { thCache = { at: Date.now(), list: l }; }).finally(() => { thBusy = null; });
-      await thBusy;
+    if (Date.now() - newsCache.at > NEWS_TTL || !newsCache.list.length) {
+      if (!newsBusy) newsBusy = newsLoad().then(l => { newsCache = { at: Date.now(), list: l }; }).finally(() => { newsBusy = null; });
+      await newsBusy;
     }
-    const L = thCache.list, pages = Math.ceil(L.length / TH_PAGE), pg = b % pages;
-    send(200, { ok: true, page: pg + 1, pages, total: L.length, kw: TH_KW,
-      list: L.slice(pg * TH_PAGE, pg * TH_PAGE + TH_PAGE).map(o => ({ id: o.id, text: o.text, user: o.user, link: o.link, img: o.img, ts: o.ts, likes: o.likes, replies: o.replies, kws: o.kws })) });
-  } catch (e) { thFail = { at: Date.now(), msg: String(e.message).slice(0, 200) }; send(200, { ok: false, code: 'err', msg: thFail.msg }); }
+    send(200, { ok: true, at: newsCache.at, list: newsCache.list.map(o => ({ title: o.title, link: o.link, src: o.src, ts: o.ts, n: o.n })) });
+  } catch (e) { newsFail = { at: Date.now(), msg: String(e.message).slice(0, 200) }; send(200, { ok: false, msg: newsFail.msg }); }
 }
 
 // 全部只存在記憶體：房間沒有人時，聊天室、畫板、數獨一起消失
