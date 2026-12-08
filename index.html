@@ -122,6 +122,16 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 #np textarea{display:block;width:230px;height:70px;font:inherit;border:1px solid #aaa;margin:4px 0;resize:none;background:#fff;color:#222}
 #np button{font:inherit;font-size:12px;margin-right:4px;cursor:pointer}
 .sheets{overflow-x:auto;white-space:nowrap}
+#cgrid{flex:1;overflow:auto;background:var(--cell);display:none}
+#ct{table-layout:fixed}
+#ct td{white-space:normal;vertical-align:top;overflow-wrap:anywhere;height:auto;line-height:1.45;padding:3px 6px}
+#ct td.h{font-weight:700;background:var(--hdr);white-space:nowrap}
+#ct td.ctx{overflow:visible}
+#ct td.cph{padding:2px;text-align:center}
+#ct td.cph img{max-width:100%;max-height:200px;display:block;margin:0 auto;border:1px solid var(--line)}
+#ct td.kw{color:var(--mute);font-size:12px}
+#ct td.cm{color:var(--mute);text-align:center}
+#ct a{color:#0b6bcb}
 #tgrid{flex:1;overflow:auto;background-color:var(--cell);display:none;padding:14px;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 21px}
 #tboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:900px}
 .note-s{background:var(--cell);border:2px solid #111;padding:8px 10px 10px;color:var(--text)}
@@ -219,12 +229,14 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 <button class="tb" id="sdnew">🗎 新遊戲</button><span id="sdmsg"></span>
 </div>
 <div class="ribbon" id="rb4" style="display:none"><span>每個人一張便條紙，10 列；只能編輯自己的，勾選代表完成</span></div>
+<div class="ribbon" id="rb5" style="display:none;align-items:center;color:var(--text)"><button class="tb" id="cnext">🔄 換一批</button><span id="cinfo"></span></div>
 <div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><span id="pend" style="display:none"><img id="pimg" alt=""><button id="pclr" title="移除照片">✕</button></span><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
 <div id="grid"><table id="t"></table></div>
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
 <div id="sgrid"><table id="sdt"></table></div>
 <div id="tgrid"><div id="tboard"></div></div>
-<div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span>+</span></div>
+<div id="cgrid"><table id="ct"></table></div>
+<div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span>+</span></div>
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
@@ -262,6 +274,11 @@ function emoEl(e){
   else{s.className='ei';s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(SVGI[e]||'')+'</svg>'}
   return s;
 }
+let baseTitle='Excel',unread=false;
+function setTitle(){document.title=(unread?'🔴 ':'')+(typeof bossOn!=='undefined'&&bossOn?'2026Q4 銷售彙總.xlsx - Excel':baseTitle)}
+function clearUnread(){if(unread){unread=false;setTitle()}}
+addEventListener('focus',()=>{if(!document.hidden)clearUnread()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.hasFocus())clearUnread()});
 let myId=0,peers=new Map(),pending=null;
 const typers=new Map();
 function tx(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
@@ -522,13 +539,13 @@ function connect(){
     opened=true;
     $('login').style.display='none';
     $('inp').disabled=false;$('inp').focus();
-    document.title='房間 '+rc+' - Excel';
+    baseTitle='資料彙整-2026'+rc;setTitle();
   };
   ws.onmessage=e=>{
     let d;try{d=JSON.parse(e.data)}catch{return}
     switch(d.type){
       case 'hi':myId=d.id;break;
-      case 'msg':dropTyper(d.u);addMsg(d,!!d.me);break;
+      case 'msg':dropTyper(d.u);addMsg(d,!!d.me);if(!d.me&&(document.hidden||!document.hasFocus())){unread=true;setTitle()}break;
       case 'hist':loadHist(d.list);break;
       case 'tdsync':tdSync(d.list);break;
       case 'td':tdSet(d);break;
@@ -669,9 +686,11 @@ function showSheet(n){
   $('rb3').style.display=n===3?'flex':'none';
   $('rb4').style.display=n===4?'flex':'none';
   $('tgrid').style.display=n===4?'block':'none';
+  $('rb5').style.display=n===5?'flex':'none';
+  $('cgrid').style.display=n===5?'block':'none';
   $('dgrid').style.display=n===2?'block':'none';
   $('sgrid').style.display=n===3?'block':'none';
-  [1,2,3,4].forEach(k=>$('tab'+k).classList.toggle('on',n===k));
+  [1,2,3,4,5].forEach(k=>$('tab'+k).classList.toggle('on',n===k));
   if(n===1){$('tab1').classList.remove('dot');render();if(!$('inp').disabled)$('inp').focus()}
   else if(n===2)fit();
   tx({sel:n===3?sel:-1});
@@ -680,6 +699,7 @@ $('tab1').onclick=()=>showSheet(1);
 $('tab2').onclick=()=>showSheet(2);
 $('tab3').onclick=()=>showSheet(3);
 $('tab4').onclick=()=>{showSheet(4);paintTd()};
+$('tab5').onclick=()=>{showSheet(5);if(!cmLoaded)cmLoad(0)};
 let rzT=0;
 addEventListener('resize',()=>{
   if(sheet===2)fit();
@@ -1069,6 +1089,50 @@ function paintTd(){
   }
   for(const [u,b] of tdBox)if(peers.has(u))for(let i=0;i<10;i++)tdFill(b,i,tdRows(u)[i],u===myId);
 }
+/* ---- 競品資料分析：Threads 熱門文章（每人各自看，一批 15 篇） ---- */
+let cmLoaded=false,cmBatch=0,cmBusy=false;
+const CW=[46,110,520,260,170,70];
+function cmShell(){
+  const t=$('ct');t.textContent='';
+  const cg=document.createElement('colgroup');[40,...CW].forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});t.appendChild(cg);
+  const th=document.createElement('thead'),hr=document.createElement('tr');hr.appendChild(document.createElement('th'));
+  CW.forEach((_,c)=>{const h=document.createElement('th');h.textContent=cn(c);hr.appendChild(h)});th.appendChild(hr);t.appendChild(th);
+  const tb=document.createElement('tbody');t.appendChild(tb);
+  const r=document.createElement('tr'),rh=document.createElement('th');rh.textContent=1;r.appendChild(rh);
+  ['#','作者','文章內容','照片','命中關鍵字','讚'].forEach(x=>{const d=document.createElement('td');d.className='h';d.textContent=x;r.appendChild(d)});
+  tb.appendChild(r);return tb;
+}
+function cmRow(tb,n,cells){
+  const r=document.createElement('tr'),h=document.createElement('th');h.textContent=n;r.appendChild(h);
+  cells.forEach(c=>r.appendChild(c));tb.appendChild(r);return r;
+}
+const cmTd=(txt,cls)=>{const d=document.createElement('td');if(cls)d.className=cls;if(txt!=null)d.textContent=txt;return d};
+async function cmLoad(b){
+  if(cmBusy)return;cmBusy=true;cmBatch=b;
+  $('cnext').disabled=true;$('cinfo').textContent='讀取中…';
+  const tb=cmShell();
+  cmRow(tb,2,[cmTd(''),cmTd(''),cmTd('正在抓取 Threads 熱門文章，請稍候…'),cmTd(''),cmTd(''),cmTd('')]);
+  let d=null;
+  try{const r=await fetch('/api/threads?b='+b,{cache:'no-store'});d=await r.json()}catch{d={ok:false,code:'err',msg:'網路連線失敗'}}
+  cmBusy=false;$('cnext').disabled=false;
+  const tb2=cmShell();
+  if(!d||!d.ok){
+    cmLoaded=false;$('cinfo').textContent='';
+    const msg=d&&d.code==='notoken'?'尚未設定 Threads 存取權杖（伺服器環境變數 THREADS_TOKEN），所以無法抓文章。設定方式請看說明。':'抓取失敗：'+((d&&d.msg)||'未知錯誤')+'（可稍後按「換一批」重試）';
+    cmRow(tb2,2,[cmTd(''),cmTd(''),cmTd(msg),cmTd(''),cmTd(''),cmTd('')]);return;
+  }
+  cmLoaded=true;cmBatch=d.page-1;
+  $('cinfo').textContent='第 '+d.page+' / '+d.pages+' 批　共 '+d.total+' 篇　關鍵字：'+d.kw.join('、');
+  d.list.forEach((p,i)=>{
+    const tx_=cmTd(null,'ctx');tx_.appendChild(document.createTextNode(String(p.text)));
+    if(typeof p.link==='string'&&/^https:\/\//.test(p.link)){tx_.appendChild(document.createElement('br'));const a=document.createElement('a');a.href=p.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent='開啟原文';tx_.appendChild(a)}
+    const ph=cmTd(null,'cph');
+    if(typeof p.img==='string'&&/^https:\/\//.test(p.img)){const im=new Image();im.referrerPolicy='no-referrer';im.loading='lazy';im.alt='照片';im.src=p.img;im.onerror=()=>{ph.textContent='（照片無法載入）'};ph.appendChild(im)}
+    cmRow(tb2,i+3-1,[cmTd(String((d.page-1)*15+i+1),'cm'),cmTd(p.user?'@'+p.user:''),tx_,ph,cmTd((p.kws||[]).join('、'),'kw'),cmTd(p.likes?String(p.likes):'','cm')]);
+  });
+  $('cgrid').scrollTop=0;
+}
+$('cnext').onclick=()=>cmLoad(cmLoaded?cmBatch+1:0);
 /* ---- 截圖（✂）：可拉框選取範圍 ---- */
 let shSrc=null,shScale=1,shRect=null,shDrag=null;
 function jpg(c0){
@@ -1134,7 +1198,7 @@ $('shno').onclick=closeShot;
 $('shagain').onclick=()=>{closeShot();shot()};
 
 /* ---- 老闆鍵：假報表（「切換」按鈕或 Esc） ---- */
-let bossOn=false,bossBuilt=false,bossOldTitle='';
+let bossOn=false,bossBuilt=false;
 function buildBoss(){
   bossBuilt=true;
   let sd=20261204;const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff};
@@ -1191,13 +1255,13 @@ function toggleBoss(){
   bossOn=!bossOn;
   $('boss').style.display=bossOn?'flex':'none';
   if(bossOn){
-    bossOldTitle=document.title;document.title='2026Q4 銷售彙總.xlsx - Excel';
     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
     closeEp();closeNote();hideNh();
-  }else document.title=bossOldTitle||document.title;
+  }
+  setTitle();
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();toggleBoss()}});
-['rb1','rb2','rb3','rb4'].forEach(id=>{
+['rb1','rb2','rb3','rb4','rb5'].forEach(id=>{
   const b=document.createElement('button');b.className='tb shot';b.textContent='✂ 截圖';b.title='截取螢幕畫面並傳送';b.onclick=shot;
   const z=document.createElement('button');z.className='tb boss';z.textContent='切換';z.title='快速切到報表畫面（Esc）';z.onclick=toggleBoss;
   $(id).insertBefore(z,$(id).firstChild);$(id).insertBefore(b,$(id).firstChild);
