@@ -164,6 +164,12 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 .ek{font-weight:900;color:#111;font-size:12px}
 #ep .ei svg{width:21px;height:21px}
 #ep .ek{font-size:15px}
+.qt{display:inline-block;max-width:100%;vertical-align:bottom;margin-right:6px;padding:0 6px;border-left:3px solid #9aa5b1;background:var(--hdr);color:var(--mute);font-size:11px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zy{background:#d62828;color:#fff;font-weight:700;padding:0 2px;border-radius:2px}
+.zyf{color:#217346;font-weight:700;font-size:12px;margin:0 2px}
+#rpl{display:none;align-items:center;gap:4px;margin:0 6px;padding:1px 6px;border-left:3px solid #217346;background:var(--hdr);font-size:11px;max-width:40%;color:var(--mute)}
+#rplt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rplx{border:0;background:transparent;cursor:pointer;color:var(--mute)}
 #sgrid{flex:1;overflow:auto;background:var(--cell);display:none}
 #sdt{border-collapse:collapse;table-layout:fixed}
 #sdt td{overflow:visible;position:relative;text-align:center;padding:0;font-size:13px;height:22px;line-height:20px;white-space:nowrap}
@@ -247,7 +253,8 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 </div>
 <div class="ribbon" id="rb4" style="display:none"><span>每個人一張便條紙，10 列；只能編輯自己的，勾選代表完成</span></div>
 <div class="ribbon" id="rb5" style="display:none;align-items:center;color:var(--text)"><button class="tb" id="cnext">🔄 重新整理</button><span id="cinfo"></span></div>
-<div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><span id="pend" style="display:none"><img id="pimg" alt=""><button id="pclr" title="移除照片">✕</button></span><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
+<div class="fbar" id="fbar0" style="display:none"><div style="width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0;color:var(--text)">A1</div><div class="fx">fx</div><div style="flex:1;padding:6px 4px"></div></div>
+<div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><span id="rpl"><span id="rplt"></span><button id="rplx" title="取消回覆">✕</button></span><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><span id="pend" style="display:none"><img id="pimg" alt=""><button id="pclr" title="移除照片">✕</button></span><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
 <div id="grid"><table id="t"></table></div>
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
 <div id="sgrid"><table id="sdt"></table></div>
@@ -315,12 +322,36 @@ function rxBox(m){
   const a=document.createElement('button');a.className='rxadd';a.textContent='☺+';a.title='加表情';
   a.onclick=ev=>{ev.stopPropagation();openEp(a,m)};
   box.appendChild(a);
+  const rp=document.createElement('button');rp.className='rxadd';rp.textContent='↩';rp.title='回覆這則訊息';
+  rp.onclick=ev=>{ev.stopPropagation();setReply(m)};box.appendChild(rp);
   return box;
 }
+const ZY=[["視頻","影片"],["軟件","軟體"],["硬件","硬體"],["網絡","網路"],["信息","資訊"],["質量","品質"],["默認","預設"],["服務器","伺服器"],["數據庫","資料庫"],["數據線","傳輸線"],["數據","資料"],["代碼","程式碼"],["打印機","印表機"],["打印","列印"],["鼠標","滑鼠"],["U盤","隨身碟"],["優盤","隨身碟"],["內存","記憶體"],["硬盤","硬碟"],["光盤","光碟"],["屏幕","螢幕"],["顯示屏","螢幕"],["觸摸屏","觸控螢幕"],["觸屏","觸控螢幕"],["筆記本電腦","筆記型電腦"],["筆記本","筆電"],["光標","游標"],["菜單","選單"],["窗口","視窗"],["鏈接","連結"],["博客","部落格"],["短信","簡訊"],["郵箱","信箱"],["二維碼","QR Code"],["充電寶","行動電源"],["局域網","區域網路"],["域名","網域名稱"],["文件夾","資料夾"],["文檔","文件"],["創建","建立"],["設置","設定"],["激活","啟用"],["調試","除錯"],["兼容","相容"],["交互","互動"],["界面","介面"],["緩存","快取"],["帶寬","頻寬"],["登錄","登入"],["登陸","登入"],["註銷","登出"],["賬號","帳號"],["賬戶","帳戶"],["客戶端","用戶端"],["用戶","使用者"],["算法","演算法"],["人工智能","人工智慧"],["芯片","晶片"],["集成電路","積體電路"],["字符","字元"],["變量","變數"],["函數","函式"],["分辨率","解析度"],["高清","高畫質"],["攝像頭","攝影機"],["投影儀","投影機"],["掃描儀","掃描器"],["優先級","優先順序"],["反饋","回饋"],["運營","營運"],["營銷","行銷"],["出租車","計程車"],["的士","計程車"],["地鐵","捷運"],["公交車","公車"],["公交","公車"],["摩托車","機車"],["自行車","腳踏車"],["打車","叫車"],["網約車","叫車"],["堵車","塞車"],["交警","交通警察"],["人行橫道","斑馬線"],["小汽車","汽車"],["私家車","自用車"],["土豆片","洋芋片"],["薯片","洋芋片"],["土豆","馬鈴薯"],["西紅柿","番茄"],["菠蘿","鳳梨"],["獼猴桃","奇異果"],["圓珠筆","原子筆"],["方便麵","泡麵"],["酸奶","優格"],["冰棍","冰棒"],["雪糕","冰淇淋"],["外賣","外送"],["快遞員","宅配員"],["快遞","宅配"],["盒飯","便當"],["食堂","餐廳"],["酒店","飯店"],["賓館","旅館"],["小區","社區"],["豆腐腦","豆花"],["蓋澆飯","燴飯"],["塑料袋","塑膠袋"],["塑料","塑膠"],["洗髮水","洗髮精"],["洗發水","洗髮精"],["沐浴露","沐浴乳"],["洗衣液","洗衣精"],["衛生巾","衛生棉"],["面巾紙","面紙"],["抽紙","面紙"],["空調","冷氣"],["電飯煲","電鍋"],["羽絨服","羽絨衣"],["雙肩包","後背包"],["挎包","側背包"],["乒乓球","桌球"],["台球","撞球"],["騎行","騎車"],["便利店","便利商店"],["小賣部","福利社"],["菜市場","傳統市場"],["售貨員","店員"],["服務員","服務生"],["前台","櫃檯"],["保安","保全"],["保姆","保母"],["醫保","健保"],["輸液","打點滴"],["體檢","健檢"],["給力","很讚"],["靠譜","可靠"],["內卷","過度競爭"],["躺平","擺爛"],["打工人","上班族"],["吃瓜","看熱鬧"],["小姐姐","正妹"],["小哥哥","帥哥"],["顏值","外貌"],["接地氣","親民"],["點贊","按讚"],["主播","實況主"],["剁手","狂買"],["薅羊毛","撿便宜"],["種草","推坑"],["安利","推薦"],["刷屏","洗版"],["剛需","必要需求"],["賦能","協助"],["抓手","切入點"],["落地","實施"],["對標","對照"],["閉環","完整流程"],["顆粒度","細緻程度"],["賽道","領域"],["底層邏輯","基本邏輯"],["迭代","更新"],["復盤","檢討"],["拉通","整合"],["乾貨","實用內容"],["干貨","實用內容"],["白嫖","免費使用"],["破防","崩潰"],["絕絕子","超讚"],["氪金","課金"],["爆款","熱銷商品"],["熱搜","熱門搜尋"],["老鐵","兄弟"],["小夥伴","夥伴"],["腦洞","想像力"],["吐槽","吐嘈"],["套路","招數"],["小白","新手"],["劇透","爆雷"],["打call","應援"],["美顏","美肌"],["工資","薪水"],["兼職","兼差"],["領導","主管"],["包郵","免運"],["郵費","運費"],["商家","店家"],["拼單","合購"],["返現","回饋"],["返利","回饋"],["轉賬","轉帳"],["本科","大學部"],["班主任","導師"],["網課","線上課程"],["課件","教材"]];
+const zyMap=new Map(ZY),zyRe=new RegExp(ZY.map(x=>x[0]).sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
+function zyNodes(text){                        // 支語：反紅加粗，旁邊標台灣用語
+  const f=document.createDocumentFragment();let last=0,m;zyRe.lastIndex=0;
+  while((m=zyRe.exec(text))){
+    if(m.index>last)f.appendChild(document.createTextNode(text.slice(last,m.index)));
+    const a=document.createElement('span');a.className='zy';a.textContent=m[0];f.appendChild(a);
+    const b=document.createElement('span');b.className='zyf';b.textContent='（台灣用語：'+zyMap.get(m[0])+'）';f.appendChild(b);
+    last=m.index+m[0].length;
+  }
+  if(last<text.length)f.appendChild(document.createTextNode(text.slice(last)));
+  return f;
+}
+let replyTo=null;
+function setReply(m){
+  replyTo={id:m.id,n:m.n,t:m.t||(m.img||m.deleted?'[照片]':'')};
+  $('rplt').textContent='回覆 '+m.n+'：'+replyTo.t.slice(0,30);$('rpl').style.display='flex';
+  if(sheet!==1)showSheet(1);$('inp').focus();
+}
+function clearReply(){replyTo=null;$('rpl').style.display='none'}
 function msgCell(td,m){
   td.className='msg';
   const w=document.createElement('div');w.className='mc';
-  const s=document.createElement('span');s.className='mt';s.textContent=m.t;
+  const s=document.createElement('span');s.className='mt';
+  if(m.q){const q=document.createElement('span');q.className='qt';q.textContent='↩ '+m.q.n+'：'+m.q.t;s.appendChild(q)}
+  s.appendChild(zyNodes(m.t));
   w.appendChild(s);w.appendChild(rxBox(m));td.appendChild(w);
   if(m.notes.length){td.classList.add('hasnote');td.dataset.nid=m.id;const i=document.createElement('i');i.className='nt';td.appendChild(i)}
 }
@@ -383,11 +414,12 @@ function pushMsg(o){
   if(sheet!==1&&!o.me)$('tab1').classList.add('dot');
   msgs.push(o);render();
 }
+const qOf=q=>q&&typeof q.t==='string'?{n:String(q.n||'').slice(0,20),t:q.t.slice(0,60)}:null;
 function addMsg(d,isMe){
   const t=typeof d.t==='string'?d.t.slice(0,500):'';
   const img=typeof d.d==='string'&&d.d.startsWith('data:image/jpeg;base64,')?d.d:null;
   if(!t&&!img)return;
-  pushMsg({kind:'msg',id:String(d.id||''),n:String(d.n).slice(0,20),t,img,time:hm(+d.ts||Date.now()),me:isMe,rx:{},notes:[]});
+  pushMsg({kind:'msg',id:String(d.id||''),n:String(d.n).slice(0,20),t,img,time:hm(+d.ts||Date.now()),me:isMe,rx:{},notes:[],q:qOf(d.q)});
 }
 function loadHist(list){                       // 進房前的最近 10 則訊息
   if(!Array.isArray(list))return;
@@ -397,7 +429,7 @@ function loadHist(list){                       // 進房前的最近 10 則訊�
     const t=typeof e.t==='string'?e.t.slice(0,500):'';
     const img=typeof e.d==='string'&&e.d.startsWith('data:image/jpeg;base64,')?e.d:null;
     if(!t&&!img&&!e.del)continue;
-    const m={kind:'msg',id,n:String(e.n).slice(0,20),t,img,time:hm(+e.ts||Date.now()),me:false,rx:{},notes:[]};
+    const m={kind:'msg',id,n:String(e.n).slice(0,20),t,img,time:hm(+e.ts||Date.now()),me:false,rx:{},notes:[],q:qOf(e.q)};
     if(e.del)m.deleted=true;
     for(const [em,arr] of (Array.isArray(e.rx)?e.rx:[])){
       if(!EMOJIS.includes(em)||!Array.isArray(arr))continue;
@@ -605,10 +637,11 @@ $('inp').addEventListener('keydown',e=>{
   const v=$('inp').value.trim();
   if(!v&&!pending)return;
   $('inp').value='';
-  const o={t:v.slice(0,500)};if(pending)o.img=pending;
+  const o={t:v.slice(0,500)};if(pending)o.img=pending;if(replyTo)o.re=replyTo.id;
   ws.send(JSON.stringify(o));
-  clearPending();tyOn=false;
+  clearPending();clearReply();tyOn=false;
 });
+$('rplx').onclick=()=>{clearReply();$('inp').focus()};
 /* ---- 工作表2：共同塗鴉 ---- */
 let sheet=1;
 const cv=$('cv'),cx=cv.getContext('2d');
@@ -698,7 +731,8 @@ function showSheet(n){
   sheet=n;
   $('grid').style.display=n===1?'':'none';
   $('fbar').style.display=n===1?'':'none';
-  $('rb1').style.display=n===1?'':'none';
+  $('rb1').style.display='';
+  $('fbar0').style.display=n===1?'none':'';
   $('rb2').style.display=n===2?'flex':'none';
   $('rb3').style.display=n===3?'flex':'none';
   $('rb4').style.display=n===4?'flex':'none';
@@ -1281,7 +1315,7 @@ const RIB='<div class="rg"><div class="rgb"><div class="rgc" style="align-items:
 const dd=new Date(),ymd=dd.getFullYear()+String(dd.getMonth()+1).padStart(2,'0')+String(dd.getDate()).padStart(2,'0');
 const TTLBAR='<span class="qa">▣</span><span class="qa">↶</span><span class="qa">↷</span><span class="ttl">資料彙整_'+ymd+'.xlsx - Excel</span>';
 $('rb1').innerHTML=RIB;$('ttlbar').innerHTML=TTLBAR;
-['rb1','rb2','rb3','rb4','rb5'].forEach(id=>{
+['rb1'].forEach(id=>{
   const b=document.createElement('button');b.className='tb shot';b.textContent='✂ 截圖';b.title='截取螢幕畫面並傳送';b.onclick=shot;
   const z=document.createElement('button');z.className='tb boss';z.textContent='切換';z.title='快速切到報表畫面（Esc）';z.onclick=toggleBoss;
   $(id).insertBefore(z,$(id).firstChild);$(id).insertBefore(b,$(id).firstChild);

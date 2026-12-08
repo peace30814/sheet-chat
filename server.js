@@ -65,6 +65,7 @@ const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
 const rks = new Map();      // 房間 -> 拉密
 const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
+const mlog = new Map();      // 房間 -> 最近 200 則（回覆引用時用來核對原文）
 const hists = new Map();    // 房間 -> 最近 10 則訊息（新加入的人可以看到）
 const owners = new Map();   // 照片 id -> 傳送者（只存 id，不存照片內容）
 const MAX_NUMS = 300000;
@@ -116,14 +117,19 @@ function newSudoku(level) {
 const HIST_N = 10, HIST_IMG = 4 * 1024 * 1024;
 const histFind = (room, id) => (hists.get(room) || []).find(m => m.id === id);
 const tdView = room => ({ type: 'tdsync', list: [...(todos.get(room) || new Map())].map(([u, r]) => ({ u, rows: r.map(x => [x.t, x.c]) })) });
+function mlogPush(room, m) {
+  const l = mlog.get(room) || []; mlog.set(room, l); l.push({ id: m.id, n: m.n, t: m.t, p: m.d ? 1 : 0 });
+  while (l.length > 200) l.shift();
+}
 function histPush(room, m) {
+  mlogPush(room, m);
   const h = hists.get(room) || []; hists.set(room, h); h.push(m);
   while (h.length > HIST_N) h.shift();
   let bytes = 0; for (const x of h) bytes += x.d ? x.d.length : 0;
   for (const x of h) { if (bytes <= HIST_IMG) break; if (x.d) { bytes -= x.d.length; x.d = null; x.del = 1; } }   // 照片太多時，先丟最舊的照片內容
 }
 const histView = room => (hists.get(room) || []).map(m => ({ id: m.id, u: m.u, n: m.n, t: m.t, d: m.d, del: m.del ? 1 : 0, ts: m.ts,
-  rx: Object.entries(m.rx).map(([e, o]) => [e, Object.entries(o).map(([u, n]) => [Number(u), n])]), notes: m.notes }));
+  rx: Object.entries(m.rx).map(([e, o]) => [e, Object.entries(o).map(([u, n]) => [Number(u), n])]), notes: m.notes, q: m.q || null }));
 
 /* ---------- 拉密 Rummikub ---------- */
 // 牌 id：0–51、52–103 各是 4 色 × 1–13（共兩副），104、105 是鬼牌
@@ -459,8 +465,13 @@ wss.on('connection', (ws, req) => {
       if (!text && !img) return;
       const id = rid();
       if (img) owners.set(id, ws);
-      histPush(room, { id, u: ws.id, n: ws.name, t: text, d: img, del: 0, ts: now, rx: {}, notes: [] });
-      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, ts: now, me: c === ws }));
+      let q = null;                                             // 回覆引用：由伺服器核對原文，避免被冒名
+      if (typeof d.re === 'string' && d.re.length <= 16) {
+        const o = (mlog.get(room) || []).find(x => x.id === d.re);
+        if (o) q = { n: o.n, t: o.t ? o.t.slice(0, 60) : (o.p ? '[照片]' : '') };
+      }
+      histPush(room, { id, u: ws.id, n: ws.name, t: text, d: img, del: 0, ts: now, rx: {}, notes: [], q });
+      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, ts: now, q, me: c === ws }));
     }
   });
 
@@ -476,7 +487,7 @@ wss.on('connection', (ws, req) => {
     const rg = rks.get(room);
     if (rg && rkRemove(rg, ws.id)) rkAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); mlog.delete(room); todos.delete(room); }
   });
 });
 
