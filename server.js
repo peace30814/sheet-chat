@@ -69,7 +69,7 @@ const mlog = new Map();      // 房間 -> 最近 200 則（回覆引用時用來
 const hists = new Map();    // 房間 -> 最近 10 則訊息（新加入的人可以看到）
 const owners = new Map();   // 照片 id -> 傳送者（只存 id，不存照片內容）
 const MAX_NUMS = 300000;
-const EMOJIS = ['👍','OK', '❤️', '😂', '😮', '😢', '🎉', '🙏', '👀', '➕1️⃣', '💩', '閱'];
+const EMOJIS = ['👍','OK', '❤️', '😂', '😮', '😢', '➕1️⃣', '💩', '閱', '幹', '好', '酷', '給過'];
 let nextUid = 1;
 const rid = () => crypto.randomUUID().slice(0, 8);
 
@@ -471,7 +471,8 @@ wss.on('connection', (ws, req) => {
         if (o) q = { n: o.n, t: o.t ? o.t.slice(0, 60) : (o.p ? '[照片]' : '') };
       }
       histPush(room, { id, u: ws.id, n: ws.name, t: text, d: img, del: 0, ts: now, rx: {}, notes: [], q });
-      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, ts: now, q, me: c === ws }));
+      const at = [...(rooms.get(room) || [])].filter(c => c !== ws && text.includes('@' + c.name)).map(c => c.id);   // 被 @ 提及的人
+      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, ts: now, q, at, me: c === ws }));
     }
   });
 

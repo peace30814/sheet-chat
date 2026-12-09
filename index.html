@@ -170,6 +170,12 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 #rpl{display:none;align-items:center;gap:4px;margin:0 6px;padding:1px 6px;border-left:3px solid #217346;background:var(--hdr);font-size:11px;max-width:40%;color:var(--mute)}
 #rplt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rplx{border:0;background:transparent;cursor:pointer;color:var(--mute)}
+.at{font-weight:700;color:#0b6bcb;background:#e6f0fb;border-radius:2px;padding:0 1px}
+#atm{position:fixed;display:none;z-index:60;background:var(--cell);border:1px solid var(--line);box-shadow:0 3px 10px rgba(0,0,0,.25);min-width:130px;max-height:200px;overflow:auto;font-size:13px}
+#atm div{padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--text)}
+#atm div.on,#atm div:hover{background:#e6f0fb}
+#atm i{width:9px;height:9px;border-radius:50%;display:inline-block}
+#callme{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:80;display:none;background:#ffe6cc;border:2px solid #ef7d00;color:#000;font-weight:900;font-size:16px;padding:10px 26px;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 #sgrid{flex:1;overflow:auto;background:var(--cell);display:none}
 #sdt{border-collapse:collapse;table-layout:fixed}
 #sdt td{overflow:visible;position:relative;text-align:center;padding:0;font-size:13px;height:22px;line-height:20px;white-space:nowrap}
@@ -258,6 +264,7 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 <div id="grid"><table id="t"></table></div>
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
 <div id="sgrid"><table id="sdt"></table></div>
+<div id="atm"></div><div id="callme">有人叫你，請回報</div>
 <div id="tgrid"><div id="tboard"></div></div>
 <div id="cgrid"><table id="ct"></table></div>
 <div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span>+</span></div>
@@ -289,18 +296,24 @@ function hm(ts){const d=new Date(ts);return String(d.getHours()).padStart(2,'0')
 
 const COLORS=['#e8590c','#7048e8','#1c7ed6','#d6336c','#2b8a3e','#0c8599','#c92a2a','#862e9c'];
 const col=ci=>COLORS[(ci|0)%COLORS.length];
-const EMOJIS=['👍','OK','❤️','😂','😮','😢','🎉','🙏','👀','➕1️⃣','💩','閱'];
+const EMOJIS=['👍','OK','❤️','😂','😮','😢','➕1️⃣','💩','閱','幹','好','酷','給過'];
+const EWORD={'幹':'#1f5fd1','好':'#1e8e3e','酷':'#ef7d00','給過':'#7b3fb5'};
 const SVGI={"👍": "<path d=\"M7 11l4-7a2 2 0 0 1 2.5 2.3L13 10h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 18 20H7z\"/><path d=\"M3 11h4v9H3z\"/>", "❤️": "<path d=\"M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z\"/>", "😂": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 9.5h.01M15.5 9.5h.01\" stroke-width=\"3.4\"/><path d=\"M7 13.5h10a5 5 0 0 1-10 0z\"/>", "😮": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 9.5h.01M15.5 9.5h.01\" stroke-width=\"3.4\"/><ellipse cx=\"12\" cy=\"16\" rx=\"2.3\" ry=\"2.8\"/>", "😢": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 9.5h.01M15.5 9.5h.01\" stroke-width=\"3.4\"/><path d=\"M8.5 17c1.2-1.8 5.8-1.8 7 0\"/><path d=\"M17 13v3\"/>", "🎉": "<path d=\"M4 20l4.5-12 7.500 7.500z\"/><path d=\"M13 5l.7-2.200M17 9l2.300-.7M10.500 3.500v.01M19 14v.01M16 3.500v.01\"/>", "🙏": "<path d=\"M12 21V8M12 8c-1-3-3-4.500-5.500-4.500C6.500 8.500 8 15 12 21M12 8c1-3 3-4.500 5.500-4.500 0 5-1.500 11.500-5.500 17.500\"/>", "👀": "<ellipse cx=\"7.500\" cy=\"12\" rx=\"4.500\" ry=\"6\"/><ellipse cx=\"16.500\" cy=\"12\" rx=\"4.500\" ry=\"6\"/><path d=\"M8.500 13h.01M15.500 13h.01\" stroke-width=\"3.6\"/>", "💩": "<path d=\"M12 3c1.600 1 2 2.500 1 4 3 0 5.500 1.500 5.500 4 2 .8 3 2.200 3 4 0 2.700-2.500 4.500-5.500 4.500h-8C4.500 19.500 2.500 17.700 2.500 15c0-1.800 1-3.200 3-4 0-2.500 2.500-4 5.500-4C10 5.500 10.400 4 12 3z\"/><path d=\"M9 14h.01M15 14h.01\" stroke-width=\"3.2\"/>"};
 function emoEl(e){
   const s=document.createElement('span');
   if(e==='閱'){s.textContent=e;s.className='yue'}
+  else if(EWORD[e]){s.textContent=e;s.className='ek';s.style.color=EWORD[e];s.style.fontWeight='900'}
   else if(e==='OK'||e==='➕1️⃣'){s.textContent=e==='OK'?'OK':'+1';s.className='ek'}
   else{s.className='ei';s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(SVGI[e]||'')+'</svg>'}
   return s;
 }
-let baseTitle='Excel',unread=false;
-function setTitle(){document.title=(unread?'🔴 ':'')+(typeof bossOn!=='undefined'&&bossOn?'2026Q4 銷售彙總.xlsx - Excel':baseTitle)}
-function clearUnread(){if(unread){unread=false;setTitle()}}
+const isAt=d=>Array.isArray(d.at)&&d.at.includes(myId);
+let callT=0;
+function callMe(){const c=$('callme');c.style.display='block';clearTimeout(callT);callT=setTimeout(()=>c.style.display='none',12000)}
+$('callme').onclick=()=>{$('callme').style.display='none';showSheet(1)};
+let baseTitle='Excel',unread=false,mentioned=false;
+function setTitle(){document.title=(mentioned?'（！）':unread?'🔴 ':'')+(typeof bossOn!=='undefined'&&bossOn?'2026Q4 銷售彙總.xlsx - Excel':baseTitle)}
+function clearUnread(){if(unread||mentioned){unread=false;mentioned=false;setTitle()}}
 addEventListener('focus',()=>{if(!document.hidden)clearUnread()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.hasFocus())clearUnread()});
 let myId=0,peers=new Map(),pending=null;
@@ -351,7 +364,7 @@ function msgCell(td,m){
   const w=document.createElement('div');w.className='mc';
   const s=document.createElement('span');s.className='mt';
   if(m.q){const q=document.createElement('span');q.className='qt';q.textContent='↩ '+m.q.n+'：'+m.q.t;s.appendChild(q)}
-  s.appendChild(zyNodes(m.t));
+  m.t.split(/(@[^\s@]{1,20})/).forEach((seg,k)=>{if(k%2){const a=document.createElement('span');a.className='at';a.textContent=seg;s.appendChild(a)}else if(seg)s.appendChild(zyNodes(seg))});
   w.appendChild(s);w.appendChild(rxBox(m));td.appendChild(w);
   if(m.notes.length){td.classList.add('hasnote');td.dataset.nid=m.id;const i=document.createElement('i');i.className='nt';td.appendChild(i)}
 }
@@ -594,7 +607,8 @@ function connect(){
     let d;try{d=JSON.parse(e.data)}catch{return}
     switch(d.type){
       case 'hi':myId=d.id;break;
-      case 'msg':dropTyper(d.u);addMsg(d,!!d.me);if(!d.me&&(document.hidden||!document.hasFocus())){unread=true;setTitle()}break;
+      case 'msg':dropTyper(d.u);addMsg(d,!!d.me);if(!d.me&&(document.hidden||!document.hasFocus())){unread=true;if(isAt(d))mentioned=true;setTitle()}
+        else if(!d.me&&isAt(d)&&sheet!==1)callMe();break;
       case 'hist':loadHist(d.list);break;
       case 'tdsync':tdSync(d.list);break;
       case 'td':tdSet(d);break;
@@ -632,6 +646,34 @@ function enter(){
 
 $('btn').onclick=enter;
 ['ni','ri'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')enter()}));
+const atm=$('atm');let atL=[],atI=0,atS=-1;
+function atClose(){atm.style.display='none';atL=[];atS=-1}
+function atPick(p){
+  const inp=$('inp'),pos=inp.selectionStart,t=inp.value;
+  inp.value=t.slice(0,atS)+'@'+p.n+' '+t.slice(pos);const np=atS+p.n.length+2;inp.setSelectionRange(np,np);atClose();inp.focus();
+}
+function atShow(){
+  atm.textContent='';
+  atL.forEach((p,k)=>{const d=document.createElement('div');if(k===atI)d.className='on';
+    const i=document.createElement('i');i.style.background=col(p.ci);d.appendChild(i);d.appendChild(document.createTextNode(p.n));
+    d.onmousedown=ev=>{ev.preventDefault();atPick(p)};atm.appendChild(d)});
+  const r=$('inp').getBoundingClientRect();atm.style.display='block';atm.style.left=r.left+'px';atm.style.top=(r.top-atm.offsetHeight-4)+'px';
+}
+$('inp').addEventListener('input',()=>{
+  const inp=$('inp'),pos=inp.selectionStart,m=/(^|\s)@([^\s@]{0,20})$/.exec(inp.value.slice(0,pos));
+  if(!m){atClose();return}
+  atS=pos-m[2].length-1;const q=m[2].toLowerCase();
+  atL=[...peers].filter(([id,p])=>id!==myId&&p.n.toLowerCase().startsWith(q)).map(x=>x[1]);
+  if(!atL.length){atClose();return}atI=0;atShow();
+});
+$('inp').addEventListener('blur',()=>setTimeout(atClose,150));
+$('inp').addEventListener('keydown',e=>{
+  if(atL.length&&atm.style.display==='block'&&!e.isComposing){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();atI=(atI+(e.key==='ArrowDown'?1:atL.length-1))%atL.length;atShow();return}
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();e.stopImmediatePropagation();atPick(atL[atI]);return}
+    if(e.key==='Escape'){e.stopPropagation();atClose();return}
+  }
+});
 $('inp').addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing||!ws||ws.readyState!==1)return;
   const v=$('inp').value.trim();
@@ -776,8 +818,11 @@ const SW=[46,...Array(9).fill(28),28,...Array(15).fill(28),28,...Array(12).fill(
     h.textContent=r+1;tr.appendChild(h);
     for(let c=0;c<SW.length;c++){
       if((r===17||r===18)&&c>11&&c<=25)continue;
+      if(r===12&&c>=1&&c<=9)continue;
+      if(r===11&&c>=2&&c<=9)continue;
       const td=document.createElement('td');
       if(r===1&&c===1){td.className='lab';td.textContent='數獨'}
+      if(r===11&&c===1){td.colSpan=9;td.rowSpan=2;td.id='sdleg';td.style.cssText='white-space:normal;overflow:visible;vertical-align:top;font-size:12px;line-height:16px;color:var(--text)'}
       if(r===1&&c===11){td.className='lab';td.id='gmlab';td.textContent='五子棋'}
       if(r>=2&&r<=10&&c>=1&&c<=9){
         const br=r-2,bc=c-1,i=br*9+bc;
@@ -831,8 +876,12 @@ function paintSd(){
   for(const [id,p] of peerSel){
     const pr=peers.get(id);if(!pr||p<0||!sdTd[p])continue;
     const td=sdTd[p];td.style.boxShadow='inset 0 0 0 2px '+col(pr.ci);
-    const tg=document.createElement('span');tg.className='tag';tg.style.background=col(pr.ci);tg.textContent=pr.n;td.appendChild(tg);
   }
+  const lg=$('sdleg');
+  if(lg){lg.textContent='';
+    for(const [id,p] of peers){const b=document.createElement('span');b.style.cssText='display:inline-block;margin:1px 10px 1px 0;white-space:nowrap';
+      const sq=document.createElement('span');sq.style.cssText='display:inline-block;width:10px;height:10px;margin-right:4px;border:2px solid '+col(p.ci)+';vertical-align:-1px';
+      b.appendChild(sq);b.appendChild(document.createTextNode(p.n+(id===myId?'（我）':'')));lg.appendChild(b)}}
   $('sdmsg').textContent=sdWon?'🎉 完成了！'+(sdWinner?'（'+sdWinner+' 填入最後一格）':''):(sd?'還剩 '+(81-filled)+' 格':'');
 }
 function sdLoad(d){
