@@ -65,11 +65,12 @@ const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
 const rks = new Map();      // 房間 -> 拉密
 const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
+const wikis = new Map();     // 房間 -> 百科全書詞條
 const mlog = new Map();      // 房間 -> 最近 200 則（回覆引用時用來核對原文）
 const hists = new Map();    // 房間 -> 最近 10 則訊息（新加入的人可以看到）
 const owners = new Map();   // 照片 id -> 傳送者（只存 id，不存照片內容）
 const MAX_NUMS = 300000;
-const EMOJIS = ['👍','OK', '❤️', '😂', '😮', '😢', '➕1️⃣', '💩', '閱', '幹', '好', '酷', '給過'];
+const EMOJIS = ['👍','OK', '❤️', '😂', '😮', '😢', '➕1️⃣', '💩', '閱', '幹', '好', '酷', '給過', '蛤', '超好笑'];
 let nextUid = 1;
 const rid = () => crypto.randomUUID().slice(0, 8);
 
@@ -128,7 +129,9 @@ function histPush(room, m) {
   let bytes = 0; for (const x of h) bytes += x.d ? x.d.length : 0;
   for (const x of h) { if (bytes <= HIST_IMG) break; if (x.d) { bytes -= x.d.length; x.d = null; x.del = 1; } }   // 照片太多時，先丟最舊的照片內容
 }
-const histView = room => (hists.get(room) || []).map(m => ({ id: m.id, u: m.u, n: m.n, t: m.t, d: m.d, del: m.del ? 1 : 0, ts: m.ts,
+const wikiView = room => ({ type: 'wiki', list: wikis.get(room) || [] });
+let wikiSeq = 1;
+const histView = room => (hists.get(room) || []).map(m => ({ id: m.id, u: m.u, ci: m.ci, n: m.n, t: m.t, d: m.d, del: m.del ? 1 : 0, ts: m.ts,
   rx: Object.entries(m.rx).map(([e, o]) => [e, Object.entries(o).map(([u, n]) => [Number(u), n])]), notes: m.notes, q: m.q || null }));
 
 /* ---------- 拉密 Rummikub ---------- */
@@ -284,6 +287,7 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify(gmView(gms.get(room))));
   ws.send(JSON.stringify(rkView(rks.get(room), ws.id)));
   ws.send(JSON.stringify(tdView(room)));
+  ws.send(JSON.stringify(wikiView(room)));
   const hv = histView(room);
   if (hv.length) ws.send(JSON.stringify({ type: 'hist', list: hv }));          // 進來前的最近 10 則訊息
 
@@ -297,7 +301,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.gm || d.rk || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.wiki || d.gm || d.rk || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -324,6 +328,16 @@ wss.on('connection', (ws, req) => {
         const hm = histFind(room, id);
         if (hm) { if (on) (hm.rx[e] || (hm.rx[e] = {}))[ws.id] = ws.name; else if (hm.rx[e]) { delete hm.rx[e][ws.id]; if (!Object.keys(hm.rx[e]).length) delete hm.rx[e]; } }
         send(() => ({ type: 'rx', id, e, u: ws.id, n: ws.name, on: on ? 1 : 0 }));
+      } else if (d.wiki) {                     // 百科全書：新增 / 編輯 / 刪除（全房共用）
+        const w = d.wiki, l = wikis.get(room) || []; wikis.set(room, l);
+        if (w.a === 'del') { const i = l.findIndex(x => x.id === w.id); if (i < 0) return; l.splice(i, 1); }
+        else if (w.a === 'add' || w.a === 'edit') {
+          const k = String(w.k || '').trim().slice(0, 20), t = String(w.d || '').slice(0, 200);
+          if (!k) return;
+          if (w.a === 'add') { if (l.length >= 60) return; l.push({ id: 'w' + wikiSeq++, k, d: t }); }
+          else { const o = l.find(x => x.id === w.id); if (!o) return; o.k = k; o.d = t; }
+        } else return;
+        send(() => wikiView(room));
       } else if (d.td) {                       // 待辦便條紙：只能改自己的
         const i = Number(d.td.i), row = (todos.get(room).get(ws.id) || [])[i];
         if (!row || !Number.isInteger(i)) return;
@@ -470,9 +484,9 @@ wss.on('connection', (ws, req) => {
         const o = (mlog.get(room) || []).find(x => x.id === d.re);
         if (o) q = { n: o.n, t: o.t ? o.t.slice(0, 60) : (o.p ? '[照片]' : '') };
       }
-      histPush(room, { id, u: ws.id, n: ws.name, t: text, d: img, del: 0, ts: now, rx: {}, notes: [], q });
+      histPush(room, { id, u: ws.id, ci: ws.ci, n: ws.name, t: text, d: img, del: 0, ts: now, rx: {}, notes: [], q });
       const at = [...(rooms.get(room) || [])].filter(c => c !== ws && text.includes('@' + c.name)).map(c => c.id);   // 被 @ 提及的人
-      send(c => ({ type: 'msg', id, u: ws.id, n: ws.name, t: text, d: img, ts: now, q, at, me: c === ws }));
+      send(c => ({ type: 'msg', id, u: ws.id, ci: ws.ci, n: ws.name, t: text, d: img, ts: now, q, at, me: c === ws }));
     }
   });
 
@@ -488,7 +502,7 @@ wss.on('connection', (ws, req) => {
     const rg = rks.get(room);
     if (rg && rkRemove(rg, ws.id)) rkAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); mlog.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); wikis.delete(room); mlog.delete(room); todos.delete(room); }
   });
 });
 
