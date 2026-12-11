@@ -65,7 +65,44 @@ const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
 const rks = new Map();      // 房間 -> 拉密
 const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
-const wikis = new Map();     // 房間 -> 百科全書詞條
+/* ---------- 百科全書：一本一個通關密語，跨房間共用，存檔 ---------- */
+const books = new Map();     // 密語雜湊 -> { name, entries:[{id,k,d}] }
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), BOOK_FILE = path.join(DATA_DIR, 'books.json');
+try { for (const [k, b] of Object.entries(JSON.parse(fs.readFileSync(BOOK_FILE, 'utf8')))) if (b && Array.isArray(b.entries)) books.set(k, b); } catch {}
+let bookTimer = null, bookSeq = Date.now() % 1e9; const bookDirty = new Set();
+/* Firebase Firestore（有設定 FIREBASE_SERVICE_ACCOUNT 才啟用）：資料放在 Google 的資料庫，網站重開、重新部署都不會消失 */
+let fsdb = null;
+if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+  try {
+    const admin = require('firebase-admin');
+    const cred = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    if (cred.private_key) cred.private_key = cred.private_key.replace(/\\n/g, '\n');
+    admin.initializeApp({ credential: admin.credential.cert(cred) });
+    fsdb = admin.firestore();
+    console.log('Firestore enabled');
+  } catch (e) { console.error('Firestore init failed, using file storage:', e.message); fsdb = null; }
+}
+async function booksLoad() {
+  if (!fsdb) return;
+  try {
+    const snap = await Promise.race([fsdb.collection('books').get(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 10000))]);
+    snap.forEach(doc => { const d = doc.data(); if (d && Array.isArray(d.entries)) books.set(doc.id, { name: String(d.name || ''), entries: d.entries }); });
+    console.log('books loaded from Firestore:', snap.size);
+  } catch (e) { console.error('Firestore load failed:', e.message); }
+}
+function bookSave(key) {    // 延遲 1 秒合併寫入；Firestore 失敗時至少還有檔案備份
+  if (key) bookDirty.add(key);
+  clearTimeout(bookTimer);
+  bookTimer = setTimeout(async () => {
+    const keys = [...bookDirty]; bookDirty.clear();
+    if (fsdb) for (const k of keys) { const b = books.get(k); if (b) fsdb.collection('books').doc(k).set({ name: b.name, entries: b.entries }).catch(e => console.error('Firestore save failed:', e.message)); }
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(BOOK_FILE + '.tmp', JSON.stringify(Object.fromEntries(books))); fs.renameSync(BOOK_FILE + '.tmp', BOOK_FILE); }
+    catch (e) { if (!fsdb) console.error('book save failed:', e.message); }
+  }, 1000);
+}
+const bkey = pass => crypto.createHash('sha256').update('sheet-chat-book:' + pass).digest('hex');
+const bookMsg = (key, extra) => { const b = books.get(key); return JSON.stringify({ type: 'bk', ok: true, key, name: b.name, list: b.entries, ...extra }); };
+function bookPush(key) { for (const set of rooms.values()) for (const c of set) if (c.bkey === key && c.readyState === 1) c.send(bookMsg(key)); }
 const mlog = new Map();      // 房間 -> 最近 200 則（回覆引用時用來核對原文）
 const hists = new Map();    // 房間 -> 最近 10 則訊息（新加入的人可以看到）
 const owners = new Map();   // 照片 id -> 傳送者（只存 id，不存照片內容）
@@ -129,8 +166,6 @@ function histPush(room, m) {
   let bytes = 0; for (const x of h) bytes += x.d ? x.d.length : 0;
   for (const x of h) { if (bytes <= HIST_IMG) break; if (x.d) { bytes -= x.d.length; x.d = null; x.del = 1; } }   // 照片太多時，先丟最舊的照片內容
 }
-const wikiView = room => ({ type: 'wiki', list: wikis.get(room) || [] });
-let wikiSeq = 1;
 const histView = room => (hists.get(room) || []).map(m => ({ id: m.id, u: m.u, ci: m.ci, n: m.n, t: m.t, d: m.d, del: m.del ? 1 : 0, ts: m.ts,
   rx: Object.entries(m.rx).map(([e, o]) => [e, Object.entries(o).map(([u, n]) => [Number(u), n])]), notes: m.notes, q: m.q || null }));
 
@@ -287,7 +322,6 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify(gmView(gms.get(room))));
   ws.send(JSON.stringify(rkView(rks.get(room), ws.id)));
   ws.send(JSON.stringify(tdView(room)));
-  ws.send(JSON.stringify(wikiView(room)));
   const hv = histView(room);
   if (hv.length) ws.send(JSON.stringify({ type: 'hist', list: hv }));          // 進來前的最近 10 則訊息
 
@@ -301,7 +335,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.wiki || d.gm || d.rk || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.gm || d.rk || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -328,16 +362,36 @@ wss.on('connection', (ws, req) => {
         const hm = histFind(room, id);
         if (hm) { if (on) (hm.rx[e] || (hm.rx[e] = {}))[ws.id] = ws.name; else if (hm.rx[e]) { delete hm.rx[e][ws.id]; if (!Object.keys(hm.rx[e]).length) delete hm.rx[e]; } }
         send(() => ({ type: 'rx', id, e, u: ws.id, n: ws.name, on: on ? 1 : 0 }));
-      } else if (d.wiki) {                     // 百科全書：新增 / 編輯 / 刪除（全房共用）
-        const w = d.wiki, l = wikis.get(room) || []; wikis.set(room, l);
-        if (w.a === 'del') { const i = l.findIndex(x => x.id === w.id); if (i < 0) return; l.splice(i, 1); }
+      } else if (d.bk) {                       // 百科全書
+        const w = d.bk, out = o => ws.send(JSON.stringify({ type: 'bk', ...o }));
+        const now = Date.now(); ws.bkFail = (ws.bkFail || []).filter(t => now - t < 60000);
+        const clean = (k, t) => ({ k: String(k || '').trim().slice(0, 20), d: String(t || '').slice(0, 200) });
+        if (w.a === 'create' || w.a === 'open' || w.a === 'restore') {
+          const pass = String(w.pass || '').trim().slice(0, 40), key = bkey(pass);
+          if (pass.length < 4) return out({ err: '通關密語至少 4 個字' });
+          if (ws.bkFail.length >= 5) return out({ err: '試太多次了，請 1 分鐘後再試' });
+          if (w.a === 'open') {
+            if (!books.has(key)) { ws.bkFail.push(now); return out({ err: '找不到這個通關密語的百科', miss: key }); }
+          } else {
+            if (books.has(key)) { ws.bkFail.push(now); return out({ err: '這個通關密語已經被使用了，請換一個' }); }
+            if (books.size >= 300) return out({ err: '百科數量已達上限' });
+            const name = String(w.name || '').trim().slice(0, 20) || '未命名百科';
+            const entries = [];
+            if (w.a === 'restore' && Array.isArray(w.list)) for (const e of w.list.slice(0, 100)) { const c = clean(e && e.k, e && e.d); if (c.k) entries.push({ id: 'b' + bookSeq++, ...c }); }
+            books.set(key, { name, entries }); bookSave(key);
+          }
+          ws.bkey = key; return ws.send(bookMsg(key));
+        }
+        const b = ws.bkey && books.get(ws.bkey);
+        if (w.a === 'close') { ws.bkey = null; return out({ closed: true }); }
+        if (!b) return out({ err: '請先開啟百科' });
+        if (w.a === 'del') { const i = b.entries.findIndex(x => x.id === w.id); if (i < 0) return; b.entries.splice(i, 1); }
         else if (w.a === 'add' || w.a === 'edit') {
-          const k = String(w.k || '').trim().slice(0, 20), t = String(w.d || '').slice(0, 200);
-          if (!k) return;
-          if (w.a === 'add') { if (l.length >= 60) return; l.push({ id: 'w' + wikiSeq++, k, d: t }); }
-          else { const o = l.find(x => x.id === w.id); if (!o) return; o.k = k; o.d = t; }
+          const c = clean(w.k, w.d); if (!c.k) return;
+          if (w.a === 'add') { if (b.entries.length >= 100) return out({ err: '這本百科已達 100 條上限' }); b.entries.push({ id: 'b' + bookSeq++, ...c }); }
+          else { const o = b.entries.find(x => x.id === w.id); if (!o) return; o.k = c.k; o.d = c.d; }
         } else return;
-        send(() => wikiView(room));
+        bookSave(ws.bkey); bookPush(ws.bkey);
       } else if (d.td) {                       // 待辦便條紙：只能改自己的
         const i = Number(d.td.i), row = (todos.get(room).get(ws.id) || [])[i];
         if (!row || !Number.isInteger(i)) return;
@@ -502,7 +556,7 @@ wss.on('connection', (ws, req) => {
     const rg = rks.get(room);
     if (rg && rkRemove(rg, ws.id)) rkAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); wikis.delete(room); mlog.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); mlog.delete(room); todos.delete(room); }
   });
 });
 
@@ -526,4 +580,4 @@ setInterval(() => {                         // 下班時間提醒（每 10 秒�
   }
 }, 10000);
 
-server.listen(process.env.PORT || 3000, () => console.log('running on', process.env.PORT || 3000));
+booksLoad().finally(() => server.listen(process.env.PORT || 3000, () => console.log('running on', process.env.PORT || 3000)));

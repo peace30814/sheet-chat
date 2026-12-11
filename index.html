@@ -179,6 +179,18 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 .wk{background:#dbeaff;border:1px solid #2f7de1;border-radius:2px;padding:0 2px;cursor:help}
 #wkt{position:fixed;display:none;z-index:90;max-width:300px;background:#fff;color:#111;border:1px solid #2f7de1;box-shadow:0 3px 10px rgba(0,0,0,.25);padding:6px 9px;font-size:12px;line-height:1.5;white-space:pre-wrap}
 #wkp{position:fixed;top:0;right:0;bottom:0;width:330px;z-index:70;display:none;flex-direction:column;background:var(--cell);border-left:1px solid var(--line);box-shadow:-4px 0 14px rgba(0,0,0,.2);color:var(--text);font-size:13px}
+#wkp h4 span{flex:1;text-align:center}
+#wkerr{color:#c92a2a;padding:0 12px;font-size:12px;min-height:0}
+#wkerr:not(:empty){padding:6px 12px}
+#wkcreate{display:none;flex-direction:column;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+#wkcreate input,#wkgate input{border:1px solid var(--line);padding:5px 7px;font:inherit;background:var(--cell);color:var(--text)}
+#wkcreate .r{display:flex;gap:6px}
+#wkcreate button,#wkgate button,.bkh button{border:1px solid var(--line);background:var(--hdr);padding:2px 10px;cursor:pointer;font:inherit;color:var(--text)}
+#wkcreate .hint{font-size:11px;color:var(--mute);line-height:1.5}
+#wkgate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
+#wkgate input{width:100%;text-align:center}
+#wkbook{display:none;flex:1;flex-direction:column;min-height:0}
+.bkh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
 #wkp h4{margin:0;padding:10px 12px;background:var(--green);color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:14px}
 #wkp h4 button{border:0;background:transparent;color:#fff;font-size:16px;cursor:pointer}
 #wkf{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
@@ -279,7 +291,11 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
 <div id="sgrid"><table id="sdt"></table></div>
 <div id="wkt"></div>
-<div id="wkp"><h4>百科全書<button id="wkx" title="關閉">✕</button></h4><div id="wkf"><input id="wkk" maxlength="20" placeholder="關鍵字"><textarea id="wkd" maxlength="200" placeholder="描述文字（滑鼠移到關鍵字上會顯示）"></textarea><div class="r"><button id="wks">新增</button><button id="wkc" style="display:none">取消編輯</button></div></div><div id="wkl"></div></div>
+<div id="wkp"><h4><button id="wkplus" title="新增百科">＋</button><span id="wktitle">百科全書</span><button id="wkx" title="關閉">✕</button></h4>
+<div id="wkerr"></div>
+<div id="wkcreate"><input id="wcn" maxlength="20" placeholder="百科名稱"><input id="wcp" maxlength="40" placeholder="設定通關密語（至少 4 個字）"><div class="r"><button id="wcok">建立</button><button id="wcno">取消</button></div><div class="hint">密語就是這本百科的鑰匙，之後在任何房間輸入它就能叫回所有詞彙，請記好；知道密語的人都能編輯。</div></div>
+<div id="wkgate"><div>輸入通關密語，叫出你的百科</div><input id="wgp" maxlength="40" placeholder="通關密語"><button id="wgo">開啟</button></div>
+<div id="wkbook"><div class="bkh"><b id="wbn"></b><button id="wbc">關閉此百科</button></div><div id="wkf"><input id="wkk" maxlength="20" placeholder="關鍵字"><textarea id="wkd" maxlength="200" placeholder="描述文字（滑鼠移到關鍵字上會顯示）"></textarea><div class="r"><button id="wks">新增</button><button id="wkc" style="display:none">取消編輯</button></div></div><div id="wkl"></div></div></div>
 <div id="atm"></div><div id="callme">有人叫你，請回報</div>
 <div id="tgrid"><div id="tboard"></div></div>
 <div id="cgrid"><table id="ct"></table></div>
@@ -369,7 +385,7 @@ function zyNodes(text){                        // 支語：反紅加粗，旁邊
   return f;
 }
 /* ---- 百科全書 ---- */
-let wiki=[],wkRe=null,wkMap=new Map(),wkEdit=null;
+let wiki=[],wkRe=null,wkMap=new Map(),wkEdit=null,bkPass='',bkTry='',bkOpen=false;
 function wkBuild(){
   wkMap=new Map(wiki.map(w=>[w.k.toLowerCase(),w.d]));
   wkRe=wiki.length?new RegExp(wiki.map(w=>w.k).sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gi'):null;
@@ -391,27 +407,56 @@ document.addEventListener('mouseover',e=>{const w=e.target.closest&&e.target.clo
   wkt.style.left=Math.min(r.left,innerWidth-wkt.offsetWidth-8)+'px';wkt.style.top=(r.bottom+4)+'px'});
 function wkPaint(){
   const l=$('wkl');l.textContent='';
-  if(!wiki.length){const p=document.createElement('div');p.style.cssText='color:var(--mute);padding:10px 0';p.textContent='還沒有詞條。在上面輸入關鍵字和描述，按「新增」。';l.appendChild(p)}
+  if(!wiki.length){const p=document.createElement('div');p.style.cssText='color:var(--mute);padding:10px 0';p.textContent='這本百科還沒有詞條。在上面輸入關鍵字和描述，按「新增」。';l.appendChild(p)}
   wiki.forEach(w=>{
     const e=document.createElement('div');e.className='wke';
     const b=document.createElement('b');b.textContent=w.k;e.appendChild(b);
     const p=document.createElement('p');p.textContent=w.d||'（沒有描述）';e.appendChild(p);
     const ed=document.createElement('button');ed.textContent='編輯';ed.onclick=()=>{wkEdit=w.id;$('wkk').value=w.k;$('wkd').value=w.d;$('wks').textContent='儲存';$('wkc').style.display='';$('wkk').focus()};
-    const dl=document.createElement('button');dl.textContent='刪除';dl.style.marginLeft='6px';dl.onclick=()=>{if(confirm('刪除「'+w.k+'」？'))tx({wiki:{a:'del',id:w.id}})};
+    const dl=document.createElement('button');dl.textContent='刪除';dl.style.marginLeft='6px';dl.onclick=()=>{if(confirm('刪除「'+w.k+'」？'))tx({bk:{a:'del',id:w.id}})};
     e.appendChild(ed);e.appendChild(dl);l.appendChild(e);
   });
 }
 function wkReset(){wkEdit=null;$('wkk').value='';$('wkd').value='';$('wks').textContent='新增';$('wkc').style.display='none'}
-function wkSet(list){
-  wiki=(Array.isArray(list)?list:[]).slice(0,60).map(w=>({id:String(w.id),k:String(w.k).slice(0,20),d:String(w.d||'').slice(0,200)}));
+function wkView(){                               // 依狀態切換：建立表單 / 輸入密語 / 百科內容
+  const creating=$('wkcreate').dataset.on==='1';
+  $('wkcreate').style.display=creating?'flex':'none';
+  $('wkgate').style.display=!creating&&!bkOpen?'flex':'none';
+  $('wkbook').style.display=bkOpen?'flex':'none';
+  $('wktitle').textContent=bkOpen?'百科全書':'百科全書';
+}
+function bkShow(d){
+  bkOpen=true;bkPass=bkTry||bkPass;$('wbn').textContent='📖 '+d.name;$('wkerr').textContent='';$('wkcreate').dataset.on='0';
+  wiki=(Array.isArray(d.list)?d.list:[]).slice(0,100).map(w=>({id:String(w.id),k:String(w.k).slice(0,20),d:String(w.d||'').slice(0,200)}));
   if(wkEdit&&!wiki.some(w=>w.id===wkEdit))wkReset();
-  wkBuild();wkPaint();render(true);
+  wkBuild();wkPaint();wkView();render(true);
+  try{localStorage.setItem('bk:'+d.key,JSON.stringify({name:d.name,list:wiki.map(w=>({k:w.k,d:w.d}))}))}catch{}   // 本機備份：伺服器若重開機遺失，輸入密語時可從這裡補回
+}
+function bkClosed(){bkOpen=false;bkPass='';wiki=[];wkBuild();wkReset();wkPaint();wkView();render(true)}
+function bkMsg(d){
+  if(d.closed)return bkClosed();
+  if(d.err){
+    if(d.miss){                                  // 伺服器沒有這本：看看這個瀏覽器有沒有備份
+      let bak=null;try{bak=JSON.parse(localStorage.getItem('bk:'+d.miss)||'null')}catch{}
+      if(bak&&bkTry){tx({bk:{a:'restore',pass:bkTry,name:bak.name,list:bak.list}});return}
+    }
+    $('wkerr').textContent=d.err;return;
+  }
+  if(d.ok)bkShow(d);
 }
 $('wks').onclick=()=>{const k=$('wkk').value.trim();if(!k){$('wkk').focus();return}
-  tx(wkEdit?{wiki:{a:'edit',id:wkEdit,k,d:$('wkd').value}}:{wiki:{a:'add',k,d:$('wkd').value}});wkReset()};
+  tx(wkEdit?{bk:{a:'edit',id:wkEdit,k,d:$('wkd').value}}:{bk:{a:'add',k,d:$('wkd').value}});wkReset()};
 $('wkc').onclick=wkReset;
 $('wkx').onclick=()=>{$('wkp').style.display='none'};
-function wkToggle(){const p=$('wkp');p.style.display=p.style.display==='flex'?'none':'flex';if(p.style.display==='flex')wkPaint()}
+$('wkplus').onclick=()=>{const c=$('wkcreate');c.dataset.on=c.dataset.on==='1'?'0':'1';$('wkerr').textContent='';wkView();if(c.dataset.on==='1')$('wcn').focus()};
+$('wcno').onclick=()=>{$('wkcreate').dataset.on='0';wkView()};
+$('wcok').onclick=()=>{const n=$('wcn').value.trim(),p=$('wcp').value.trim();
+  if(!n){$('wcn').focus();return}if(p.length<4){$('wkerr').textContent='通關密語至少 4 個字';$('wcp').focus();return}
+  bkTry=p;tx({bk:{a:'create',name:n,pass:p}});$('wcp').value='';$('wcn').value=''};
+const gateGo=()=>{const p=$('wgp').value.trim();if(p.length<4){$('wkerr').textContent='通關密語至少 4 個字';return}bkTry=p;tx({bk:{a:'open',pass:p}});$('wgp').value=''};
+$('wgo').onclick=gateGo;$('wgp').onkeydown=e=>{if(e.key==='Enter')gateGo()};
+$('wbc').onclick=()=>tx({bk:{a:'close'}});
+function wkToggle(){const p=$('wkp');p.style.display=p.style.display==='flex'?'none':'flex';if(p.style.display==='flex'){wkView();wkPaint()}}
 let replyTo=null;
 function setReply(m){
   replyTo={id:m.id,n:m.n,t:m.t||(m.img||m.deleted?'[照片]':'')};
@@ -659,6 +704,7 @@ function connect(){
   ws=new WebSocket(proto+'//'+location.host+'/ws?room='+encodeURIComponent(rc)+'&name='+encodeURIComponent(me)+'&off='+encodeURIComponent(offT)+'&tz='+new Date().getTimezoneOffset());
   ws.onopen=()=>{
     opened=true;
+    if(bkPass){bkTry=bkPass;tx({bk:{a:'open',pass:bkPass}})}   // 斷線重連後自動重新開啟百科
     $('login').style.display='none';
     $('inp').disabled=false;$('inp').focus();
     baseTitle='資料彙整-2026'+rc;setTitle();
@@ -671,7 +717,7 @@ function connect(){
         else if(!d.me&&isAt(d)&&sheet!==1)callMe();break;
       case 'hist':loadHist(d.list);break;
       case 'tdsync':tdSync(d.list);break;
-      case 'wiki':wkSet(d.list);break;
+      case 'bk':bkMsg(d);break;
       case 'td':tdSet(d);break;
       case 'del':delImg(String(d.id));break;
       case 'rx':applyRx(d);break;
