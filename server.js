@@ -64,6 +64,7 @@ const boards = new Map();   // 房間 -> 畫板 { list, n }
 const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
 const rks = new Map();      // 房間 -> 拉密
+const bgs = new Map();      // 房間 -> 賓果
 const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
 /* ---------- 百科全書：一本一個通關密語，跨房間共用，存檔 ---------- */
 const books = new Map();     // 密語雜湊 -> { name, entries:[{id,k,d}] }
@@ -221,6 +222,29 @@ function rkRemove(g, id) {                     // 玩家離開（或斷線）
   return true;
 }
 
+/* ---------- 賓果（2～4 人輪流叫號；玩家的卡互相隱藏，觀戰者看得到） ---------- */
+const newBg = () => ({ st: 'lobby', players: [], cards: {}, calls: [], turn: 0, goal: 5, winners: [], reason: '' });
+const bgCard = () => shuf(Array.from({ length: 25 }, (_, i) => i + 1));
+const BG_LINES = (() => { const L = []; for (let i = 0; i < 5; i++) { L.push([0, 1, 2, 3, 4].map(k => i * 5 + k)); L.push([0, 1, 2, 3, 4].map(k => k * 5 + i)); } L.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]); return L; })();
+const bgLines = (g, id) => { const called = new Set(g.calls.map(c => c.n)), card = g.cards[id] || []; return BG_LINES.filter(l => l.every(i => called.has(card[i]))).length; };
+function bgView(g, uid) {
+  const mine = g.players.some(p => p.id === uid), reveal = g.st === 'over' || (!mine && g.st === 'play');
+  return { type: 'bg', st: g.st, goal: g.goal, reason: g.reason, turn: g.st === 'play' ? (g.players[g.turn] || {}).id : null,
+    players: g.players.map(p => ({ id: p.id, n: p.n, ci: p.ci, lines: g.st === 'lobby' ? 0 : bgLines(g, p.id) })),
+    calls: g.calls, winners: g.winners, card: mine ? g.cards[uid] : null,
+    all: reveal ? Object.fromEntries(g.players.map(p => [p.id, g.cards[p.id]])) : null };
+}
+function bgRemove(g, id) {
+  const i = g.players.findIndex(p => p.id === id);
+  if (i < 0) return false;
+  g.players.splice(i, 1); delete g.cards[id];
+  if (g.st === 'play') {
+    if (g.players.length < 2) { g.st = 'over'; g.reason = 'left'; g.winners = []; }
+    else if (i < g.turn) g.turn--; else if (g.turn >= g.players.length) g.turn = 0;
+  }
+  return true;
+}
+
 /* ---------- 五子棋 / 圍棋 ---------- */
 const newGm = kind => ({ kind: kind === 'go' ? 'go' : 'gomoku', n: kind === 'go' ? 13 : 15, board: Array(225).fill(0),
   b: 0, w: 0, bn: '', wn: '', turn: 1, active: false, over: false, win: null, last: -1, reason: '', winner: 0,
@@ -300,6 +324,7 @@ wss.on('connection', (ws, req) => {
   if (!sudokus.has(room)) sudokus.set(room, newSudoku('easy'));
   if (!gms.has(room)) gms.set(room, newGm());
   if (!rks.has(room)) rks.set(room, newRk());
+  if (!bgs.has(room)) bgs.set(room, newBg());
   if (!todos.has(room)) todos.set(room, new Map());
 
   const used = new Set([...set].map(c => c.ci)); let ci = 0; while (used.has(ci)) ci++;
@@ -321,12 +346,14 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'sdsync', puz: sd0.puz, cells: sd0.cells, won: sd0.won, fresh: 0 }));
   ws.send(JSON.stringify(gmView(gms.get(room))));
   ws.send(JSON.stringify(rkView(rks.get(room), ws.id)));
+  ws.send(JSON.stringify(bgView(bgs.get(room), ws.id)));
   ws.send(JSON.stringify(tdView(room)));
   const hv = histView(room);
   if (hv.length) ws.send(JSON.stringify({ type: 'hist', list: hv }));          // 進來前的最近 10 則訊息
 
   const send = fn => { for (const c of set) if (c.readyState === 1) c.send(JSON.stringify(fn(c))); };
   const rkAll = () => { const g = rks.get(room); for (const c of set) if (c.readyState === 1) c.send(JSON.stringify(rkView(g, c.id))); };
+  const bgAll = () => { const g = bgs.get(room); for (const c of set) if (c.readyState === 1) c.send(JSON.stringify(bgView(g, c.id))); };
   const others = m => { const s = JSON.stringify(m); for (const c of set) if (c !== ws && c.readyState === 1) c.send(s); };
 
   ws.on('message', raw => {
@@ -335,7 +362,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.gm || d.rk || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.gm || d.rk || d.bg || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -433,6 +460,30 @@ wss.on('connection', (ws, req) => {
           if (!g.active || g.over || (ws.id !== g.b && ws.id !== g.w)) return;
           g.over = true; g.reason = 'resign'; g.winner = ws.id === g.b ? 2 : 1;
           send(() => gmView(g));
+        }
+      } else if (d.bg) {                       // 賓果
+        const g = bgs.get(room), a = d.bg.a, me = g.players.find(p => p.id === ws.id);
+        if (a === 'join') {
+          if (g.st !== 'lobby' || me || g.players.length >= 4) return;
+          g.players.push({ id: ws.id, n: ws.name, ci: ws.ci }); g.cards[ws.id] = bgCard(); bgAll();
+        } else if (a === 'leave') { if (bgRemove(g, ws.id)) bgAll(); }
+        else if (!me) return;
+        else if (a === 'reroll') { if (g.st !== 'lobby') return; g.cards[ws.id] = bgCard(); bgAll(); }
+        else if (a === 'goal') { const n = Number(d.bg.n); if (g.st !== 'lobby' || !Number.isInteger(n) || n < 1 || n > 5) return; g.goal = n; bgAll(); }
+        else if (a === 'start') {
+          if (g.st !== 'lobby' || g.players.length < 2) return;
+          g.st = 'play'; g.calls = []; g.winners = []; g.reason = ''; g.turn = Math.floor(Math.random() * g.players.length); bgAll();
+        } else if (a === 'again') {
+          if (g.st !== 'over') return;
+          g.st = 'lobby'; g.calls = []; g.winners = []; g.reason = ''; for (const p of g.players) g.cards[p.id] = bgCard(); bgAll();
+        } else if (a === 'call') {
+          const n = Number(d.bg.n);
+          if (g.st !== 'play' || g.players[g.turn].id !== ws.id || !Number.isInteger(n) || n < 1 || n > 25 || g.calls.some(c => c.n === n)) return;
+          g.calls.push({ n, u: ws.id });
+          const win = g.players.filter(p => bgLines(g, p.id) >= g.goal);       // 同一個號碼讓多人同時達標 → 一起獲勝
+          if (win.length) { g.st = 'over'; g.reason = 'win'; g.winners = win.map(p => p.id); }
+          else g.turn = (g.turn + 1) % g.players.length;
+          bgAll();
         }
       } else if (d.rk) {                       // 拉密
         const g = rks.get(room), a = d.rk.a, mi = g.players.findIndex(p => p.id === ws.id);
@@ -555,8 +606,10 @@ wss.on('connection', (ws, req) => {
     }
     const rg = rks.get(room);
     if (rg && rkRemove(rg, ws.id)) rkAll();
+    const bg = bgs.get(room);
+    if (bg && bgRemove(bg, ws.id)) bgAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); hists.delete(room); mlog.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); bgs.delete(room); hists.delete(room); mlog.delete(room); todos.delete(room); }
   });
 });
 
