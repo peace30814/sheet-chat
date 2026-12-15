@@ -230,7 +230,7 @@ const bgLines = (g, id) => { const called = new Set(g.calls.map(c => c.n)), card
 function bgView(g, uid) {
   const mine = g.players.some(p => p.id === uid), reveal = g.st === 'over' || (!mine && g.st === 'play');
   return { type: 'bg', st: g.st, goal: g.goal, reason: g.reason, turn: g.st === 'play' ? (g.players[g.turn] || {}).id : null,
-    players: g.players.map(p => ({ id: p.id, n: p.n, ci: p.ci, lines: g.st === 'lobby' ? 0 : bgLines(g, p.id) })),
+    players: g.players.map(p => ({ id: p.id, n: p.n, ci: p.ci, fill: (g.cards[p.id] || []).filter(Boolean).length, lines: g.st === 'lobby' ? 0 : bgLines(g, p.id) })),
     calls: g.calls, winners: g.winners, card: mine ? g.cards[uid] : null,
     all: reveal ? Object.fromEntries(g.players.map(p => [p.id, g.cards[p.id]])) : null };
 }
@@ -467,11 +467,19 @@ wss.on('connection', (ws, req) => {
           if (g.st !== 'lobby' || me || g.players.length >= 4) return;
           g.players.push({ id: ws.id, n: ws.name, ci: ws.ci }); g.cards[ws.id] = bgCard(); bgAll();
         } else if (a === 'leave') { if (bgRemove(g, ws.id)) bgAll(); }
-        else if (!me) return;
-        else if (a === 'reroll') { if (g.st !== 'lobby') return; g.cards[ws.id] = bgCard(); bgAll(); }
+        else if (!me && a !== 'again') return;      // 觀戰者只能按「再玩一局」
+        else if (a === 'reroll') { if (g.st !== 'lobby') return; g.cards[ws.id] = bgCard(); bgAll(); }        // 隨機填滿
+        else if (a === 'blank') { if (g.st !== 'lobby') return; g.cards[ws.id] = Array(25).fill(0); bgAll(); }          // 改成自己填：清成空白
+        else if (a === 'set') {                                                                                          // 自己填：把數字 n 放進第 i 格（n=0 清掉；數字已在別格就搬過來）
+          const i = Number(d.bg.i), n = Number(d.bg.n), card = g.cards[ws.id];
+          if (g.st !== 'lobby' || !Number.isInteger(i) || i < 0 || i > 24 || !Number.isInteger(n) || n < 0 || n > 25) return;
+          if (n) { const o = card.indexOf(n); if (o >= 0) card[o] = 0; }
+          card[i] = n; bgAll();
+        }
         else if (a === 'goal') { const n = Number(d.bg.n); if (g.st !== 'lobby' || !Number.isInteger(n) || n < 1 || n > 5) return; g.goal = n; bgAll(); }
         else if (a === 'start') {
           if (g.st !== 'lobby' || g.players.length < 2) return;
+          if (g.players.some(p => (g.cards[p.id] || []).includes(0))) return ws.send(JSON.stringify({ type: 'bgerr', m: '還有人在填格子！' }));
           g.st = 'play'; g.calls = []; g.winners = []; g.reason = ''; g.turn = Math.floor(Math.random() * g.players.length); bgAll();
         } else if (a === 'again') {
           if (g.st !== 'over') return;
