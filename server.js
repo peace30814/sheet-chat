@@ -89,6 +89,9 @@ async function booksLoad() {
     const snap = await Promise.race([fsdb.collection('books').get(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 10000))]);
     snap.forEach(doc => { const d = doc.data(); if (d && Array.isArray(d.entries)) books.set(doc.id, { name: String(d.name || ''), entries: d.entries }); });
     console.log('books loaded from Firestore:', snap.size);
+    const ps = await Promise.race([fsdb.collection('pets').get(), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 10000))]);
+    ps.forEach(doc => { const d = doc.data(); if (d && d.name && d.stage) pets.set(doc.id, d); });
+    console.log('pets loaded from Firestore:', ps.size);
   } catch (e) { console.error('Firestore load failed:', e.message); }
 }
 function bookSave(key) {    // 延遲 1 秒合併寫入；Firestore 失敗時至少還有檔案備份
@@ -101,6 +104,38 @@ function bookSave(key) {    // 延遲 1 秒合併寫入；Firestore 失敗時至
     catch (e) { if (!fsdb) console.error('book save failed:', e.message); }
   }, 1000);
 }
+/* ---------- 年度成長盤點（電子小雞）：用通關密語叫出同一隻；存 Firestore / 檔案，不會死 ---------- */
+const pets = new Map(), PET_FILE = path.join(DATA_DIR, 'pets.json'); let petTimer = null; const petDirty = new Set();
+try { for (const [k, p] of Object.entries(JSON.parse(fs.readFileSync(PET_FILE, 'utf8')))) if (p && p.name && p.stage) pets.set(k, p); } catch {}
+function petSave(key) {
+  if (key) petDirty.add(key);
+  clearTimeout(petTimer);
+  petTimer = setTimeout(() => {
+    const keys = [...petDirty]; petDirty.clear();
+    if (fsdb) for (const k of keys) { const p = pets.get(k); if (p) fsdb.collection('pets').doc(k).set(p).catch(e => console.error('Firestore pet save failed:', e.message)); }
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(PET_FILE + '.tmp', JSON.stringify(Object.fromEntries(pets))); fs.renameSync(PET_FILE + '.tmp', PET_FILE); }
+    catch (e) { if (!fsdb) console.error('pet save failed:', e.message); }
+  }, 1000);
+}
+const pkey = pass => crypto.createHash('sha256').update('sheet-chat-pet:' + pass).digest('hex');
+const PET_RATE = { food: 5, joy: 4, clean: 3, energy: 2.5, warmth: 6 };       // 每小時下降多少（最低 0，不會死）
+const PET_ACT = {
+  warm: { cd: 20, label: '幫蛋保暖' }, feed: { cd: 300, s: 'food', v: 30, label: '餵食' }, play: { cd: 180, s: 'joy', v: 25, x: { energy: -10, food: -5 }, label: '陪玩' },
+  wash: { cd: 600, s: 'clean', v: 40, label: '洗澡' }, sleep: { cd: 900, s: 'energy', v: 40, label: '哄睡' },
+};
+function petTick(p, now) {
+  const h = Math.max(0, (now - p.t) / 3600000); p.t = now;
+  if (p.stage === 'egg') p.warmth = Math.max(0, p.warmth - PET_RATE.warmth * h);
+  else for (const k of ['food', 'joy', 'clean', 'energy']) p[k] = Math.max(0, p[k] - PET_RATE[k] * h);
+}
+function petMsg(key, uname) {
+  const p = pets.get(key), now = Date.now(); petTick(p, now);
+  const cd = {}; for (const a of Object.keys(PET_ACT)) cd[a] = Math.max(0, Math.ceil(((p.cd[uname + '|' + a] || 0) + PET_ACT[a].cd * 1000 - now) / 1000));
+  const top = Object.entries(p.who).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return JSON.stringify({ type: 'pt', ok: true, key, name: p.name, stage: p.stage, warmth: Math.round(p.warmth), food: Math.round(p.food), joy: Math.round(p.joy), clean: Math.round(p.clean), energy: Math.round(p.energy),
+    growth: p.growth, days: Math.floor((now - p.born) / 86400000) + 1, cd, top, log: p.log.map(l => ({ n: l.n, a: l.a, ago: Math.max(0, Math.round((now - l.t) / 1000)) })) });
+}
+function petPush(key) { for (const set of rooms.values()) for (const c of set) if (c.pkey === key && c.readyState === 1) c.send(petMsg(key, c.name)); }
 const bkey = pass => crypto.createHash('sha256').update('sheet-chat-book:' + pass).digest('hex');
 const bookMsg = (key, extra) => { const b = books.get(key); return JSON.stringify({ type: 'bk', ok: true, key, name: b.name, list: b.entries, ...extra }); };
 function bookPush(key) { for (const set of rooms.values()) for (const c of set) if (c.bkey === key && c.readyState === 1) c.send(bookMsg(key)); }
@@ -362,7 +397,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.gm || d.rk || d.bg || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.gm || d.rk || d.bg || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -419,6 +454,46 @@ wss.on('connection', (ws, req) => {
           else { const o = b.entries.find(x => x.id === w.id); if (!o) return; o.k = c.k; o.d = c.d; }
         } else return;
         bookSave(ws.bkey); bookPush(ws.bkey);
+      } else if (d.pt) {                       // 年度成長盤點：電子小雞
+        const w = d.pt, out = o => ws.send(JSON.stringify({ type: 'pt', ...o }));
+        const now = Date.now(); ws.ptFail = (ws.ptFail || []).filter(t => now - t < 60000);
+        if (w.a === 'create' || w.a === 'open') {
+          const pass = String(w.pass || '').trim().slice(0, 40), key = pkey(pass);
+          if (pass.length < 4) return out({ err: '通關密語至少 4 個字' });
+          if (ws.ptFail.length >= 5) return out({ err: '試太多次了，請 1 分鐘後再試' });
+          if (w.a === 'open') { if (!pets.has(key)) { ws.ptFail.push(now); return out({ err: '找不到這個通關密語的小雞', miss: true }); } }
+          else {
+            if (pets.has(key)) { ws.ptFail.push(now); return out({ err: '這個通關密語已經被使用了，請換一個' }); }
+            if (pets.size >= 300) return out({ err: '小雞數量已達上限' });
+            pets.set(key, { name: String(w.name || '').trim().slice(0, 12) || '小黃', stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now, t: now, cd: {}, who: {}, log: [{ n: ws.name, a: '建立了一顆蛋', t: now }] });
+            petSave(key);
+          }
+          ws.pkey = key; return ws.send(petMsg(key, ws.name));
+        }
+        if (w.a === 'close') { ws.pkey = null; return out({ closed: true }); }
+        const p = ws.pkey && pets.get(ws.pkey);
+        if (!p) return out({ err: '請先開啟小雞' });
+        if (w.a === 'get') return ws.send(petMsg(ws.pkey, ws.name));
+        const A = PET_ACT[w.a]; if (!A) return;
+        petTick(p, now);
+        if ((w.a === 'warm') !== (p.stage === 'egg')) return ws.send(petMsg(ws.pkey, ws.name));
+        const ck = ws.name + '|' + w.a, left = (p.cd[ck] || 0) + A.cd * 1000 - now;
+        if (left > 0) return out({ err: '再等 ' + Math.ceil(left / 1000) + ' 秒才能再' + A.label });
+        for (const k of Object.keys(p.cd)) if (now - p.cd[k] > 1800000) delete p.cd[k];
+        p.cd[ck] = now;
+        let gain = 0;
+        if (w.a === 'warm') { p.warmth = Math.min(100, p.warmth + 8); gain = 1; }
+        else {
+          if (p[A.s] < 90) gain = 1;
+          p[A.s] = Math.min(100, p[A.s] + A.v);
+          for (const [k, v] of Object.entries(A.x || {})) p[k] = Math.max(0, Math.min(100, p[k] + v));
+        }
+        p.growth += gain; p.who[ws.name] = (p.who[ws.name] || 0) + 1;
+        if (Object.keys(p.who).length > 30) { const keep = Object.entries(p.who).sort((a, b) => b[1] - a[1]).slice(0, 20); p.who = Object.fromEntries(keep); }
+        p.log.unshift({ n: ws.name, a: A.label, t: now });
+        if (p.stage === 'egg' && p.warmth >= 100) { p.stage = 'chick'; p.food = 70; p.joy = 70; p.clean = 80; p.energy = 80; p.growth = 0; p.log.unshift({ n: p.name, a: '孵化了！🐣', t: now }); }
+        p.log = p.log.slice(0, 12);
+        petSave(ws.pkey); petPush(ws.pkey);
       } else if (d.td) {                       // 待辦便條紙：只能改自己的
         const i = Number(d.td.i), row = (todos.get(room).get(ws.id) || [])[i];
         if (!row || !Number.isInteger(i)) return;
