@@ -400,7 +400,7 @@ td.hasplat{position:relative;overflow:visible!important}
 <button class="tb" id="sdnew">🗎 新遊戲</button><span id="sdmsg"></span>
 </div>
 <div class="ribbon" id="rb4" style="display:none"><span>每個人一張便條紙，10 列；只能編輯自己的，勾選代表完成</span></div>
-<div class="ribbon" id="rb6" style="display:none;align-items:center;color:var(--text)"><span>大家一起養雞：幫蛋保暖直到孵化，之後餵食、陪玩、洗澡、哄睡（全部的雞一起照顧）。頁面上會隨機掉出小蛋，撿到的蛋可以合資買新蛋，或丟聊天訊息。牠們不會死，只會變得沒精神。</span></div>
+<div class="ribbon" id="rb6" style="display:none;align-items:center;color:var(--text)"><span>大家一起養雞：幫蛋保暖直到孵化，之後餵食、陪玩、洗澡、哄睡（全部的雞一起照顧）。頁面上會隨機掉出小蛋，撿到的蛋可以合資買新蛋，或送蛋給聊天的人。牠們不會死，只會變得沒精神。</span></div>
 <div class="ribbon" id="rb5" style="display:none;align-items:center;color:var(--text)"><button class="tb" id="cnext">🔄 重新整理</button><span id="cinfo"></span></div>
 <div class="fbar" id="fbar0" style="display:none"><div style="width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0;color:var(--text)">A1</div><div class="fx">fx</div><div style="flex:1;padding:6px 4px"></div></div>
 <div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><span id="rpl"><span id="rplt"></span><button id="rplx" title="取消回覆">✕</button></span><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><span id="pend" style="display:none"><img id="pimg" alt=""><button id="pclr" title="移除照片">✕</button></span><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
@@ -423,8 +423,8 @@ td.hasplat{position:relative;overflow:visible!important}
 <div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 14px">
 <div id="hens"></div>
 <div class="pcard" style="min-width:250px"><div id="pbtns"></div><div id="pmsg"></div><div style="font-size:12px;color:var(--mute);background:var(--cell)">按一次，雞園裡全部的雞一起照顧</div>
-<hr><b>🥚 蛋蛋錢包</b><div id="wallet"><span id="wnum">0</span> 顆</div><div style="font-size:12px;color:var(--mute);background:var(--cell)">同一個 IP 撿到的蛋會累計。頁面上隨機出現的小蛋點下去就是你的，也可以丟蛋砸聊天訊息。</div>
-<hr><b>合資買新蛋</b><div id="ppool"></div></div></div>
+<hr><b>🥚 蛋蛋錢包</b><div id="wallet"><span id="wnum">0</span> 顆</div><div style="font-size:12px;color:var(--mute);background:var(--cell)">同一個 IP 撿到的蛋會累計。頁面上隨機出現的小蛋點下去就是你的，也可以按聊天訊息旁的 🥚 送蛋給對方。</div>
+<hr><b>大家的蛋蛋</b><div id="wlist"></div><hr><b>合資買新蛋</b><div id="ppool"></div></div></div>
 <div><div class="pcard" style="min-width:250px"><b>照顧紀錄</b><div id="plog"></div></div><div class="pcard" style="min-width:200px"><b>今日照顧排行（17:30 結算）</b><div id="ptoday"></div></div><div class="pcard" style="min-width:200px"><b>累計照顧排行</b><div id="ptop"></div></div></div>
 </div></div>
 <div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span id="tab6">年度成長盤點</span><span>+</span></div>
@@ -499,7 +499,7 @@ function rxBox(m){
   box.appendChild(a);
   const rp=document.createElement('button');rp.className='rxadd';rp.textContent='↩';rp.title='回覆這則訊息';
   rp.onclick=ev=>{ev.stopPropagation();setReply(m)};box.appendChild(rp);
-  const eb=document.createElement('button');eb.className='rxadd';eb.textContent='🥚';eb.title='丟雞蛋（花 1 顆蛋蛋）';
+  const eb=document.createElement('button');eb.className='rxadd';eb.textContent='🥚';eb.title='送他一顆雞蛋（花你 1 顆蛋蛋，存進他的錢包）';
   eb.onclick=ev=>{ev.stopPropagation();tx({eg:{a:'throw',mid:m.id}})};box.appendChild(eb);
   return box;
 }
@@ -639,7 +639,8 @@ function render(keep){
       }else if(m){
         if(j===0)td.textContent=m.time;
         if(j===1){td.textContent=m.n;td.style.color=col(m.ci);td.style.fontWeight='700'}
-        if(j===2){msgCell(td,m);splatApply(td,m.id)}
+        if(j===2)msgCell(td,m);
+        
         if(j===3){
           if(m.deleted){td.className='gone';td.textContent='（照片已刪除）'}
           else if(m.img){td.className='ph';td.appendChild(thumb(m))}
@@ -863,6 +864,7 @@ function connect(){
       case 'tdsync':tdSync(d.list);break;
       case 'bk':bkMsg(d);break;
       case 'pt':ptMsg(d);break;
+      case 'wl':if(pt){pt.wl=(d.list||[]).map(x=>[String(x[0]).slice(0,20),x[1]|0]);wlPaint()}break;
       case 'wallet':wallet=d.n|0;if(pt)ptPaint();break;
       case 'egg':eggDrop(d);break;
       case 'eggGone':eggGone(d.id);break;
@@ -1578,7 +1580,7 @@ const FXHTML=(()=>{let h='';
   h+='<i class="fx-sweat"></i><i class="fx-drool"></i><i class="fx-tear"></i><span class="fx-growl">咕嚕～</span>';
   mk('fx-foam',5);mk('fx-bub',5);mk('fx-dirt',5);mk('fx-fly',2);
   return h})();
-let wallet=0,henEls=new Map(),ptCount=0;
+let ptPsig='',wallet=0,henEls=new Map(),ptCount=0;
 function henNew(h){
   const c=document.createElement('div');c.className='hcard';
   c.innerHTML='<div class="hname"></div><div class="ptimg"><div class="pglow"></div><div class="pshadow"></div><div class="hb"><img class="pim" alt=""><div class="pfx">'+FXHTML+'</div></div><div class="ptub"></div></div><div class="pbub"></div><div class="hbars"></div>';
@@ -1648,7 +1650,7 @@ function ptPaint(){
     const stg=h.stage==='egg'?'蛋':PT_STAGE[ptForm(h.growth)];
     const left=h.stage==='egg'?0:[20,60,150,Infinity][ptForm(h.growth)]-h.growth;
     const nm=o.el.querySelector('.hname');nm.textContent='';
-    const b=document.createElement('b');b.textContent=h.name;nm.appendChild(b);
+    const b=document.createElement('b');b.textContent=h.name;nm.appendChild(b);const rb=document.createElement('button');rb.textContent='✎';rb.title='改名字';rb.style.cssText='border:0;background:transparent;cursor:pointer;font-size:13px';rb.onclick=()=>{const v=prompt('幫「'+h.name+'」取新名字（最多 12 字）',h.name);if(v&&v.trim())tx({pt:{a:'rename',id:h.id,name:v.trim()}})};nm.appendChild(rb);
     nm.appendChild(document.createTextNode('　'+(h.sp?SPN[h.sp]+'・':'')+stg+'・第 '+h.days+' 天'+(h.stage==='egg'?'・保暖到 100% 孵化':left===Infinity?'':'・再 '+left+' 次長大')));
     const bars=h.stage==='egg'?[['溫度','warmth','#ff8a1f']]:[['飽足','food','#4caf50'],['心情','joy','#ff6f91'],['清潔','clean','#29b6f6'],['體力','energy','#ffb300']];
     const bb=o.el.querySelector('.hbars');bb.textContent='';
@@ -1664,6 +1666,8 @@ function ptPaint(){
   /* 蛋蛋錢包 / 合資 */
   $('wnum').textContent=wallet;
   const full=n>=pt.max,pool=pt.pool;
+  const psig=[wallet,full,pool.n,pool.nm,pt.price].join('|'),keepNm=$('ppnm')?$('ppnm').value:null;
+  if(psig!==ptPsig||!$('ppnm')){ptPsig=psig;
   $('ppool').textContent='';
   const t1=document.createElement('div');t1.textContent=full?'雞園已滿 '+pt.max+' 隻。想繼續養，請關閉後用新的通關密語開一個新雞園。':'合資買一顆新蛋：'+pool.n+' / '+pt.price+' 顆';
   $('ppool').appendChild(t1);
@@ -1671,9 +1675,14 @@ function ptPaint(){
     const bar=document.createElement('div');bar.className='pbar';for(let j=0;j<pt.price;j++){const e=document.createElement('i');if(j<pool.n)e.style.background='#f2a900';bar.appendChild(e)}$('ppool').appendChild(bar);
     const b1=document.createElement('button');b1.className='pb';b1.textContent='投 1 顆蛋';b1.disabled=wallet<1;b1.onclick=()=>{$('pmsg').textContent='';tx({pt:{a:'contrib',n:1}})};
     const b2=document.createElement('button');b2.className='pb';b2.textContent='投 '+Math.min(5,pt.price-pool.n)+' 顆';b2.disabled=wallet<Math.min(5,pt.price-pool.n);b2.onclick=()=>{$('pmsg').textContent='';tx({pt:{a:'contrib',n:Math.min(5,pt.price-pool.n)}})};
+    const ni=document.createElement('input');ni.id='ppnm';ni.maxLength=12;ni.placeholder='新蛋的名字（可不填）';ni.value=keepNm!==null?keepNm:(pool.nm||'');$('ppool').appendChild(ni);
+    const nmv=()=>ni.value.trim();
+    b1.onclick=()=>{$('pmsg').textContent='';tx({pt:{a:'contrib',n:1,nm:nmv()}})};b2.onclick=()=>{$('pmsg').textContent='';tx({pt:{a:'contrib',n:Math.min(5,pt.price-pool.n),nm:nmv()}})};
     $('ppool').appendChild(b1);$('ppool').appendChild(b2);
     if(pool.who.length){const w=document.createElement('div');w.style.fontSize='12px';w.textContent='出資：'+pool.who.map(x=>x[0]+' '+x[1]+' 顆').join('、');$('ppool').appendChild(w)}
   }
+  }
+  wlPaint();
   $('plog').textContent='';pt.log.forEach(l=>{const d=document.createElement('div');d.textContent=l.n+' '+l.a+'　'+ptAgo(l.ago);$('plog').appendChild(d)});
   const rk=(el,list,empty)=>{el.textContent='';if(!list.length)el.textContent=empty;list.forEach(([n,c],i)=>{const d=document.createElement('div');d.textContent=(i+1)+'. '+(pt.crown&&n===pt.crown?'👑 ':'')+n+'　'+c+' 次';el.appendChild(d)})};
   rk($('ptop'),pt.top,'還沒有人照顧牠們');
@@ -1681,6 +1690,7 @@ function ptPaint(){
   ptDraw();
   ptSettleShow(pt.settle,true);
 }
+function wlPaint(){const e=$('wlist');if(!e)return;e.textContent='';const l=(pt&&pt.wl)||[];if(!l.length)e.textContent='還沒有人';l.forEach(([n,c])=>{const d=document.createElement('div');d.textContent='🥚 '+n+'　'+c+' 顆';e.appendChild(d)})}
 function ptAgo(s){return s<60?'剛剛':s<3600?Math.floor(s/60)+' 分鐘前':s<86400?Math.floor(s/3600)+' 小時前':Math.floor(s/86400)+' 天前'}
 function ptBtn(){
   if(!pt)return;const now=Date.now();
@@ -1714,9 +1724,9 @@ function ptMsg(d){
   const L=a=>Array.isArray(a)?a:[];
   const n0=pt?pt.hens.length:0;
   wallet=d.wallet|0;
-  pt={name:String(d.name).slice(0,12),max:d.max|0||4,price:d.price|0||8,crown:String(d.crown||'').slice(0,20),settle:d.settle||null,
+  pt={name:String(d.name).slice(0,12),max:d.max|0||4,price:d.price|0||8,crown:String(d.crown||'').slice(0,20),settle:d.settle||null,wl:(Array.isArray(d.wl)?d.wl:[]).map(x=>[String(x[0]).slice(0,20),x[1]|0]),
     hens:L(d.hens).map(h=>({id:h.id|0,name:String(h.name).slice(0,12),sp:h.sp==='y'||h.sp==='b'?h.sp:null,es:h.es?1:0,stage:h.stage==='egg'?'egg':'chick',warmth:h.warmth|0,food:h.food|0,joy:h.joy|0,clean:h.clean|0,energy:h.energy|0,growth:h.growth|0,days:h.days|0})),
-    pool:{n:(d.pool&&d.pool.n)|0,who:L(d.pool&&d.pool.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},
+    pool:{n:(d.pool&&d.pool.n)|0,nm:String((d.pool&&d.pool.nm)||'').slice(0,12),who:L(d.pool&&d.pool.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},
     top:L(d.top).map(x=>[String(x[0]).slice(0,20),x[1]|0]),today:L(d.today).map(x=>[String(x[0]).slice(0,20),x[1]|0]),log:L(d.log).map(l=>({n:String(l.n).slice(0,20),a:String(l.a).slice(0,40),ago:l.ago|0}))};
   const l0=pt.log[0],sig=l0?l0.n+'|'+l0.a:'',AK={'餵食':'feed','陪玩':'play','洗澡':'wash','哄睡':'sleep'};
   if(ptSig!==null&&sig!==ptSig&&l0&&l0.ago<10&&AK[l0.a])ptAnim={k:AK[l0.a],until:Date.now()+7000};
@@ -1732,7 +1742,7 @@ function ptEnter(){
 }
 $('ppob').onclick=()=>{const p=$('ppo').value.trim();if(p.length<4){$('pperr').textContent='通關密語至少 4 個字';return}ptTry=p;ptAuto=false;tx({pt:{a:'open',pass:p}})};
 $('ppcb').onclick=()=>{const p=$('ppc').value.trim();if(p.length<4){$('pperr').textContent='通關密語至少 4 個字';return}ptTry=p;ptAuto=false;tx({pt:{a:'create',pass:p,name:$('ppn').value.trim()}})};
-$('pclose').onclick=()=>{ptPass='';ptSig=null;ptAnim=null;tx({pt:{a:'close'}});pt=null;henEls.clear();$('hens').textContent='';$('pgate').style.display='';$('pmain').style.display='none'};
+$('pclose').onclick=()=>{ptPsig='';ptPass='';ptSig=null;ptAnim=null;tx({pt:{a:'close'}});pt=null;henEls.clear();$('hens').textContent='';$('pgate').style.display='';$('pmain').style.display='none'};
 setInterval(()=>{
   ptT++;
   if(sheet===6&&pt){ptDraw();if(ptT%3===0)ptBtn();if(ptT%120===0)tx({pt:{a:'get'}})}
@@ -1757,15 +1767,7 @@ function splatEl(s){
   return w;
 }
 function splatApply(td,mid){const l=splats.get(mid);if(!l)return;td.classList.add('hasplat');l.forEach(s=>td.appendChild(splatEl(s)))}
-function eggHit(d){
-  const mid=String(d.mid),s={r:d.r|0,t:Date.now()};
-  if(!splats.has(mid))splats.set(mid,[]);const l=splats.get(mid);l.push(s);if(l.length>4)l.shift();
-  setTimeout(()=>{const l2=splats.get(mid);if(l2){const i=l2.indexOf(s);if(i>=0)l2.splice(i,1);if(!l2.length)splats.delete(mid)}
-    document.querySelectorAll('tr[data-mid="'+CSS.escape(mid)+'"] .splat').forEach(x=>{if(x.dataset.t===String(s.t))x.remove()})},60000);
-  const tr=document.querySelector('tr[data-mid="'+CSS.escape(mid)+'"]'),td=tr&&tr.querySelector('td.msg');
-  if(td){td.classList.add('hasplat');const e=splatEl(s);e.dataset.t=s.t;td.appendChild(e)}
-  const m=findMsg(mid);if(d.by)eggToast('🥚 '+d.by+' 朝 '+(m?m.n:'某人')+' 丟了一顆雞蛋！');
-}
+function eggHit(d){eggToast('🎁 '+d.by+' 送了 '+d.to+' 一顆雞蛋！')}
 
 let cmLoaded=false,cmBusy=false;
 const CW=[46,620,90,200];
