@@ -128,14 +128,17 @@ function petTick(p, now) {
   if (p.stage === 'egg') p.warmth = Math.max(0, p.warmth - PET_RATE.warmth * h);
   else for (const k of ['food', 'joy', 'clean', 'energy']) p[k] = Math.max(0, p[k] - PET_RATE[k] * h);
 }
-function petMsg(key, uname) {
+function petMsg(key, iph) {
   const p = pets.get(key), now = Date.now(); petTick(p, now);
-  const cd = {}; for (const a of Object.keys(PET_ACT)) cd[a] = Math.max(0, Math.ceil(((p.cd[uname + '|' + a] || 0) + PET_ACT[a].cd * 1000 - now) / 1000));
-  const top = Object.entries(p.who).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const cd = {}; for (const a of Object.keys(PET_ACT)) cd[a] = Math.max(0, Math.ceil(((p.cd[iph + '|' + a] || 0) + PET_ACT[a].cd * 1000 - now) / 1000));
+  const tally = {};                                   // 排行榜：同一個 IP 算同一個人，顯示該 IP 最近用的名字；舊資料（依名字記）照舊併入
+  for (const v of Object.values(p.ipw || {})) tally[v.n] = (tally[v.n] || 0) + v.c;
+  for (const [n, c] of Object.entries(p.who || {})) tally[n] = (tally[n] || 0) + c;
+  const top = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 5);
   return JSON.stringify({ type: 'pt', ok: true, key, name: p.name, stage: p.stage, warmth: Math.round(p.warmth), food: Math.round(p.food), joy: Math.round(p.joy), clean: Math.round(p.clean), energy: Math.round(p.energy),
     growth: p.growth, days: Math.floor((now - p.born) / 86400000) + 1, cd, top, log: p.log.map(l => ({ n: l.n, a: l.a, ago: Math.max(0, Math.round((now - l.t) / 1000)) })) });
 }
-function petPush(key) { for (const set of rooms.values()) for (const c of set) if (c.pkey === key && c.readyState === 1) c.send(petMsg(key, c.name)); }
+function petPush(key) { for (const set of rooms.values()) for (const c of set) if (c.pkey === key && c.readyState === 1) c.send(petMsg(key, c.iph)); }
 const bkey = pass => crypto.createHash('sha256').update('sheet-chat-book:' + pass).digest('hex');
 const bookMsg = (key, extra) => { const b = books.get(key); return JSON.stringify({ type: 'bk', ok: true, key, name: b.name, list: b.entries, ...extra }); };
 function bookPush(key) { for (const set of rooms.values()) for (const c of set) if (c.bkey === key && c.readyState === 1) c.send(bookMsg(key)); }
@@ -263,12 +266,48 @@ const bgCard = N => shuf(Array.from({ length: N * N }, (_, i) => i + 1));
 const bgLinesOf = N => { const L = [], r = [...Array(N).keys()]; for (let i = 0; i < N; i++) { L.push(r.map(k => i * N + k)); L.push(r.map(k => k * N + i)); } L.push(r.map(k => k * N + k), r.map(k => k * N + (N - 1 - k))); return L; };
 const bgLines = (g, id) => { const called = new Set(g.calls.map(c => c.n)), card = g.cards[id] || []; return bgLinesOf(g.size).filter(l => l.every(i => called.has(card[i]))).length; };
 function bgView(g, uid) {
+  const left = g.st === 'play' && g.players.length ? Math.max(0, Math.ceil((bgDeadline(g) - Date.now()) / 1000)) : 0;
   const mine = g.players.some(p => p.id === uid), reveal = g.st === 'over' || (!mine && g.st === 'play');
-  return { type: 'bg', st: g.st, size: g.size, goal: g.goal, reason: g.reason, turn: g.st === 'play' ? (g.players[g.turn] || {}).id : null,
+  return { type: 'bg', left, st: g.st, size: g.size, goal: g.goal, reason: g.reason, turn: g.st === 'play' ? (g.players[g.turn] || {}).id : null,
     players: g.players.map(p => ({ id: p.id, n: p.n, ci: p.ci, fill: (g.cards[p.id] || []).filter(Boolean).length, lines: g.st === 'lobby' ? 0 : bgLines(g, p.id) })),
     calls: g.calls, winners: g.winners, card: mine ? g.cards[uid] : null,
     all: reveal ? Object.fromEntries(g.players.map(p => [p.id, g.cards[p.id]])) : null };
 }
+const BG_TURN_MS = 20000;                                   // 每人 20 秒叫號
+function bgDeadline(g) {                                    // 輪到的人或已叫的數量改變 → 重新計 20 秒
+  const cur = (g.players[g.turn] || {}).id, key = cur + ':' + g.calls.length;
+  if (g.dlKey !== key) { g.dlKey = key; g.dl = Date.now() + BG_TURN_MS; }
+  return g.dl;
+}
+function bgPick(g, id) {                                    // 自動叫號：只從「自己卡上還沒叫過」的數字選，優先讓某一條線完成，其次推進最接近完成的線
+  const N = g.size, card = g.cards[id] || [], called = new Set(g.calls.map(c => c.n)), lines = bgLinesOf(N);
+  const cnt = lines.map(l => l.filter(i => called.has(card[i])).length);
+  let best = -1, bestIdx = [];
+  for (let i = 0; i < card.length; i++) {
+    if (!card[i] || called.has(card[i])) continue;
+    let sc = 0;
+    lines.forEach((l, k) => { if (l.includes(i)) sc += cnt[k] === N - 1 ? 1000 : Math.pow(cnt[k] + 1, 3); });
+    if (sc > best) { best = sc; bestIdx = [i]; } else if (sc === best) bestIdx.push(i);
+  }
+  if (!bestIdx.length) { const left = Array.from({ length: N * N }, (_, i) => i + 1).filter(n => !called.has(n)); return left.length ? left[Math.floor(Math.random() * left.length)] : 0; }
+  return card[bestIdx[Math.floor(Math.random() * bestIdx.length)]];
+}
+function bgDoCall(g, uid, n, auto) {
+  g.calls.push(auto ? { n, u: uid, auto: true } : { n, u: uid });
+  const win = g.players.filter(p => bgLines(g, p.id) >= g.goal);       // 同一個號碼讓多人同時達標 → 一起獲勝
+  if (win.length) { g.st = 'over'; g.reason = 'win'; g.winners = win.map(p => p.id); }
+  else g.turn = (g.turn + 1) % g.players.length;
+}
+function bgBroadcast(room) { const g = bgs.get(room), set = rooms.get(room); if (g && set) for (const c of set) if (c.readyState === 1) c.send(JSON.stringify(bgView(g, c.id))); }
+setInterval(() => {
+  for (const [room, g] of bgs) {
+    if (g.st !== 'play' || !g.players.length) continue;
+    if (Date.now() >= bgDeadline(g)) {
+      const pl = g.players[g.turn], n = bgPick(g, pl.id);
+      if (n) { bgDoCall(g, pl.id, n, true); bgBroadcast(room); }
+    }
+  }
+}, 1000);
 function bgRemove(g, id) {
   const i = g.players.findIndex(p => p.id === id);
   if (i < 0) return false;
@@ -351,6 +390,7 @@ wss.on('connection', (ws, req) => {
   const room = (q.get('room') || '').trim().slice(0, 30).toLowerCase();
   const name = (q.get('name') || '').trim().slice(0, 20);
   if (!room || !name) return ws.close(1008);
+  ws.iph = crypto.createHash('sha256').update('ip:' + (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '')).digest('hex').slice(0, 16);   // 只存雜湊，不存原始 IP
   let set = rooms.get(room);
   if (!set) rooms.set(room, set = new Set());
   if (set.size >= 50) return ws.close(1013);
@@ -465,19 +505,19 @@ wss.on('connection', (ws, req) => {
           else {
             if (pets.has(key)) { ws.ptFail.push(now); return out({ err: '這個通關密語已經被使用了，請換一個' }); }
             if (pets.size >= 300) return out({ err: '小雞數量已達上限' });
-            pets.set(key, { name: String(w.name || '').trim().slice(0, 12) || '小黃', stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now, t: now, cd: {}, who: {}, log: [{ n: ws.name, a: '建立了一顆蛋', t: now }] });
+            pets.set(key, { name: String(w.name || '').trim().slice(0, 12) || '小黃', stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now, t: now, cd: {}, who: {}, ipw: {}, log: [{ n: ws.name, a: '建立了一顆蛋', t: now }] });
             petSave(key);
           }
-          ws.pkey = key; return ws.send(petMsg(key, ws.name));
+          ws.pkey = key; return ws.send(petMsg(key, ws.iph));
         }
         if (w.a === 'close') { ws.pkey = null; return out({ closed: true }); }
         const p = ws.pkey && pets.get(ws.pkey);
         if (!p) return out({ err: '請先開啟小雞' });
-        if (w.a === 'get') return ws.send(petMsg(ws.pkey, ws.name));
+        if (w.a === 'get') return ws.send(petMsg(ws.pkey, ws.iph));
         const A = PET_ACT[w.a]; if (!A) return;
         petTick(p, now);
-        if ((w.a === 'warm') !== (p.stage === 'egg')) return ws.send(petMsg(ws.pkey, ws.name));
-        const ck = ws.name + '|' + w.a, left = (p.cd[ck] || 0) + A.cd * 1000 - now;
+        if ((w.a === 'warm') !== (p.stage === 'egg')) return ws.send(petMsg(ws.pkey, ws.iph));
+        const ck = ws.iph + '|' + w.a, left = (p.cd[ck] || 0) + A.cd * 1000 - now;
         if (left > 0) return out({ err: '再等 ' + Math.ceil(left / 1000) + ' 秒才能再' + A.label });
         for (const k of Object.keys(p.cd)) if (now - p.cd[k] > 1800000) delete p.cd[k];
         p.cd[ck] = now;
@@ -488,8 +528,9 @@ wss.on('connection', (ws, req) => {
           p[A.s] = Math.min(100, p[A.s] + A.v);
           for (const [k, v] of Object.entries(A.x || {})) p[k] = Math.max(0, Math.min(100, p[k] + v));
         }
-        p.growth += gain; p.who[ws.name] = (p.who[ws.name] || 0) + 1;
-        if (Object.keys(p.who).length > 30) { const keep = Object.entries(p.who).sort((a, b) => b[1] - a[1]).slice(0, 20); p.who = Object.fromEntries(keep); }
+        p.growth += gain; p.ipw = p.ipw || {};
+        p.ipw[ws.iph] = { n: ws.name, c: ((p.ipw[ws.iph] || {}).c || 0) + 1, t: now };
+        if (Object.keys(p.ipw).length > 40) { const keep = Object.entries(p.ipw).sort((a, b) => b[1].c - a[1].c).slice(0, 30); p.ipw = Object.fromEntries(keep); }
         p.log.unshift({ n: ws.name, a: A.label, t: now });
         if (p.stage === 'egg' && p.warmth >= 100) { p.stage = 'chick'; p.food = 70; p.joy = 70; p.clean = 80; p.energy = 80; p.growth = 0; p.log.unshift({ n: p.name, a: '孵化了！🐣', t: now }); }
         p.log = p.log.slice(0, 12);
@@ -566,10 +607,7 @@ wss.on('connection', (ws, req) => {
         } else if (a === 'call') {
           const n = Number(d.bg.n);
           if (g.st !== 'play' || g.players[g.turn].id !== ws.id || !Number.isInteger(n) || n < 1 || n > g.size * g.size || g.calls.some(c => c.n === n)) return;
-          g.calls.push({ n, u: ws.id });
-          const win = g.players.filter(p => bgLines(g, p.id) >= g.goal);       // 同一個號碼讓多人同時達標 → 一起獲勝
-          if (win.length) { g.st = 'over'; g.reason = 'win'; g.winners = win.map(p => p.id); }
-          else g.turn = (g.turn + 1) % g.players.length;
+          bgDoCall(g, ws.id, n, false);
           bgAll();
         }
       } else if (d.rk) {                       // 拉密
