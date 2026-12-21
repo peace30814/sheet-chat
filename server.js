@@ -639,6 +639,14 @@ wss.on('connection', (ws, req) => {
           walletAdd(hm.i, hm.n, 1);
           const m = JSON.stringify({ type: 'egghit', mid, by: ws.name, to: hm.n });
           for (const c of set) if (c.readyState === 1) c.send(m);
+        } else if (g.a === 'untag') {            // 任何人都能免費移除別人（或自己）的標籤
+          const mid = String(g.mid || '').slice(0, 40), hm = histFind(room, mid) || (mlog.get(room) || []).find(x => x.id === mid);
+          const w1 = hm && hm.i && wallets.get(hm.i);
+          if (!w1 || !w1.tag || w1.tag.exp <= Date.now()) return;
+          const old = w1.tag.t; delete w1.tag; walletSave(hm.i);
+          const m = JSON.stringify({ type: 'egghit', mid, by: ws.name, to: hm.n, untag: old });
+          for (const c of set) if (c.readyState === 1) c.send(m);
+          tagsPush(room);
         } else if (g.a === 'tag') {              // 花 10 顆蛋幫對方貼標籤（24 小時）
           const mid = String(g.mid || '').slice(0, 40), hm = histFind(room, mid) || (mlog.get(room) || []).find(x => x.id === mid);
           const text = String(g.text || '').replace(/[<>"'&\s]+/g, ' ').trim().slice(0, 8);

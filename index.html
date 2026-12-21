@@ -1839,13 +1839,14 @@ function splatEl(s){
   return w;
 }
 function splatApply(td,mid){const l=splats.get(mid);if(!l)return;td.classList.add('hasplat');l.forEach(s=>td.appendChild(splatEl(s)))}
-function eggHit(d){eggToast(d.tag?'🏷️ '+d.by+' 幫 '+d.to+' 貼了標籤「'+d.tag+'」':'🎁 '+d.by+' 送了 '+d.to+' 一顆雞蛋！')}
+function eggHit(d){eggToast(d.untag?'🧹 '+d.by+' 移除了 '+d.to+' 的標籤「'+d.untag+'」':d.tag?'🏷️ '+d.by+' 幫 '+d.to+' 貼了標籤「'+d.tag+'」':'🎁 '+d.by+' 送了 '+d.to+' 一顆雞蛋！')}
 function giftMenu(btn,m){
   document.querySelectorAll('.gmenu').forEach(x=>x.remove());
   const r=btn.getBoundingClientRect(),g=document.createElement('div');g.className='gmenu';g.style.left=Math.min(r.left,innerWidth-190)+'px';g.style.top=(r.bottom+2)+'px';
   const add=(t,f)=>{const d=document.createElement('div');d.textContent=t;d.onclick=ev=>{ev.stopPropagation();g.remove();f()};g.appendChild(d)};
   add('🥚 送他一顆蛋',()=>tx({eg:{a:'throw',mid:m.id}}));
   add('🏷️ 幫他增加標籤（10 顆蛋）',()=>{const t=prompt('要貼在「'+m.n+'」名字後面的標籤（最多 8 個字，維持 24 小時）','');if(t&&t.trim())tx({eg:{a:'tag',mid:m.id,text:t.trim()}})});
+  const tg=tagMap.get(m.u);if(tg&&tg[1])add('🧹 移除他的標籤「'+tg[1]+'」（免費）',()=>tx({eg:{a:'untag',mid:m.id}}));
   document.body.appendChild(g);
   setTimeout(()=>document.addEventListener('click',()=>g.remove(),{once:true}),0);
 }
