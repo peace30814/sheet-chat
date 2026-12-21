@@ -178,6 +178,7 @@ const PET_ACT = {
 const EGG_PRICE = 8, EXPAND_PRICE = 50, MYS_PRICE = 100, DECO_PRICE = 5, TAG_PRICE = 10, TAG_MS = 24 * 3600000, MAX_HENS = 4, BIG_HENS = 8;                                              // 合資買一顆新蛋要幾顆蛋；一個雞園最多幾隻
 const HEN_NAMES = ['小黃', '小黑', '咕咕', '布丁', '小米', '豆豆', '芝麻', '阿福', '嘎嘎', '蛋捲', '麻糬', '花生'];
 const SP_NAME = { y: '黃羽雞', b: '黑羽雞', l: '獅頭雞', g: '綠殼蛋雞', p: '貴妃雞' };
+const SELL = [4, 10, 20, 40], formOf = g => g < 20 ? 0 : g < 60 ? 1 : g < 150 ? 2 : 3, FORM_NAME = ['雛雞', '小雞', '大雞', '成雞'];
 const DECO = ['hat', 'bow', 'glasses', 'beard', 'neck'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const newHen = (id, name, now, mys) => ({ id, name, sp: null, es: mys ? 3 : pick([0, 1, 2]), my: mys ? 1 : 0, dc: {}, stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now });
@@ -204,7 +205,7 @@ function petMsg(key, iph) {
   for (const [n, c] of Object.entries(p.who || {})) tally[n] = (tally[n] || 0) + c;
   const top = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const today = Object.values(p.tally).sort((a, b) => b.c - a.c || a.t - b.t).slice(0, 5).map(v => [v.n, v.c]);
-  return JSON.stringify({ type: 'pt', ok: true, key, name: p.name, max: p.max || MAX_HENS, price: EGG_PRICE, prices: { egg: EGG_PRICE, exp: EXPAND_PRICE, mys: MYS_PRICE, deco: DECO_PRICE, tag: TAG_PRICE },
+  return JSON.stringify({ type: 'pt', ok: true, key, name: p.name, max: p.max || MAX_HENS, price: EGG_PRICE, prices: { egg: EGG_PRICE, exp: EXPAND_PRICE, mys: MYS_PRICE, deco: DECO_PRICE, tag: TAG_PRICE, sell: SELL },
     hens: p.hens.map(h => ({ id: h.id, name: h.name, sp: h.sp, es: h.es || 0, my: h.my ? 1 : 0, dc: h.dc || {}, stage: h.stage, warmth: Math.round(h.warmth), food: Math.round(h.food), joy: Math.round(h.joy), clean: Math.round(h.clean), energy: Math.round(h.energy), growth: h.growth, days: Math.floor((now - h.born) / 86400000) + 1 })),
     cd, top, today, crown: p.crown || '', wallet: walletOf(iph), wl: JSON.parse(wlistMsg(key)).list, settle: p.lastSettle || null,
     pool: { n: p.pool.n, nm: p.pool.nm || '', who: Object.values(p.pool.w).map(v => [v.n, v.c]) },
@@ -695,6 +696,20 @@ wss.on('connection', (ws, req) => {
             h.dc[k] = 1; p.log.unshift({ n: ws.name, a: '幫 ' + h.name + ' 戴上裝飾品', t: now });
           }
           p.log = p.log.slice(0, 12); petSave(ws.pkey); return petPush(ws.pkey);
+        }
+        if (w.a === 'sell') {                              // 賣掉一隻雞：賣得的蛋平分給房間裡所有人
+          const i = p.hens.findIndex(x => x.id === (w.id | 0)), h = p.hens[i];
+          if (!h || h.stage === 'egg') return;
+          const f = formOf(h.growth), price = SELL[f];
+          const people = new Map(); for (const c of set) if (c.readyState === 1 && !people.has(c.iph)) people.set(c.iph, c.name);
+          const ips = [...people.keys()], n = ips.length, base = Math.floor(price / n);
+          const lucky = new Set(ips.slice().sort(() => Math.random() - .5).slice(0, price - base * n));   // 除不盡的零頭隨機分給幾個人
+          for (const ip of ips) walletAdd(ip, people.get(ip), base + (lucky.has(ip) ? 1 : 0));
+          p.hens.splice(i, 1);
+          p.log.unshift({ n: ws.name, a: '賣掉了 ' + h.name + '（' + FORM_NAME[f] + '），換得 ' + price + ' 顆蛋', t: now }); p.log = p.log.slice(0, 12);
+          const m = JSON.stringify({ type: 'sold', by: ws.name, hen: h.name, form: FORM_NAME[f], price, n });
+          for (const c of set) if (c.readyState === 1) c.send(m);
+          petSave(ws.pkey); return petPush(ws.pkey);
         }
         if (w.a === 'rename') {
           const h = p.hens.find(x => x.id === (w.id | 0)), nm = String(w.name || '').trim().slice(0, 12);

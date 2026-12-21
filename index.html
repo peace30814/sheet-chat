@@ -400,6 +400,7 @@ td.hasplat{position:relative;overflow:visible!important}
 .ptimg[data-q="1"] .qm{display:block}
 .hdeco{padding:2px 4px;background:var(--cell)}
 .dcb{font-size:20px;line-height:1;padding:2px 4px;margin:0 2px 0 0;cursor:pointer;border:1px solid #bbb;background:#fff;border-radius:6px;opacity:.55}
+.dcb.sell{font-size:13px;opacity:1;margin-left:6px;background:#fff7e0;border-color:#e0a800}
 .dcb.on{opacity:1;border-color:#e0a800;background:#fff3c4}
 .dcb.mus{width:34px;height:26px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath fill='%235a3a22' d='M20 5C14 0 8 2 2 9c6-3 10-2 14 2 2 1.5 3 0 4-2 1 2 2 3.500 4 2 4-4 8-5 14-2C32 2 26 0 20 5z'/%3E%3C/svg%3E") center/70% no-repeat}
 .dcb.mus.on{background-color:#fff3c4}
@@ -898,6 +899,7 @@ function connect(){
       case 'bk':bkMsg(d);break;
       case 'pt':ptMsg(d);break;
       case 'tags':{tagMap.clear();for(const [id,c,l] of (d.list||[]))tagMap.set(id,[c,String(l||'').slice(0,8)]);render(true);break}
+      case 'sold':eggToast('💰 '+d.by+' 賣掉了「'+d.hen+'」（'+d.form+'）換得 '+d.price+' 顆蛋，'+d.n+' 人平分');break;
       case 'wl':if(pt){pt.wl=(d.list||[]).map(x=>[String(x[0]).slice(0,20),x[1]|0]);wlPaint()}break;
       case 'wallet':wallet=d.n|0;if(pt)ptPaint();break;
       case 'egg':eggDrop(d);break;
@@ -1717,6 +1719,8 @@ function ptPaint(){
     if(h.stage!=='egg'){[['hat','🎩','帽子'],['bow','🎀','蝴蝶結'],['glasses','🕶️','墨鏡'],['beard','🥸','鬍子'],['neck','📿','項鍊']].forEach(([k,em,lb])=>{
       const b=document.createElement('button');b.className='dcb'+(h.dc[k]?' on':'');b.textContent=k==='beard'?'':em;if(k==='beard'){b.classList.add('mus')}
       b.title=h.dc[k]?'拿掉'+lb:'花 '+pt.prices.deco+' 顆蛋幫牠戴上'+lb;b.onclick=()=>{$('pmsg').textContent='';tx({pt:{a:'deco',id:h.id,k}})};hd.appendChild(b)})}
+    if(h.stage!=='egg'){const pr=pt.prices.sell[ptForm(h.growth)];const sb=document.createElement('button');sb.className='dcb sell';sb.textContent='💰 賣 '+pr;sb.title='賣掉 '+h.name+'，換 '+pr+' 顆蛋，平分給房間裡的所有人';
+      sb.onclick=()=>{if(confirm('確定要賣掉「'+h.name+'」（'+PT_STAGE[ptForm(h.growth)]+'）嗎？\n可換 '+pr+' 顆蛋，由房間裡所有人平分。賣掉就回不來了！'))tx({pt:{a:'sell',id:h.id}})};hd.appendChild(sb)}
     const bb=o.el.querySelector('.hbars');bb.textContent='';
     bars.forEach(([lb,k,c])=>{const row=document.createElement('div');row.className='pbar';const bt=document.createElement('b');bt.textContent=lb;row.appendChild(bt);
       const nn=Math.round(h[k]/10);for(let j=0;j<10;j++){const e=document.createElement('i');if(j<nn)e.style.background=c;row.appendChild(e)}
@@ -1793,8 +1797,8 @@ function ptMsg(d){
   const n0=pt?pt.hens.length:0;
   wallet=d.wallet|0;
   pt={name:String(d.name).slice(0,12),max:d.max|0||4,price:d.price|0||8,crown:String(d.crown||'').slice(0,20),settle:d.settle||null,wl:(Array.isArray(d.wl)?d.wl:[]).map(x=>[String(x[0]).slice(0,20),x[1]|0]),
-    hens:L(d.hens).map(h=>({id:h.id|0,name:String(h.name).slice(0,12),sp:h.sp==='y'||h.sp==='b'?h.sp:null,es:h.es|0,my:h.my?1:0,dc:(h.dc&&typeof h.dc==='object')?h.dc:{},stage:h.stage==='egg'?'egg':'chick',warmth:h.warmth|0,food:h.food|0,joy:h.joy|0,clean:h.clean|0,energy:h.energy|0,growth:h.growth|0,days:h.days|0})),
-    prices:Object.assign({egg:8,exp:50,mys:100,deco:5,tag:10},d.prices||{}),pool2:{n:(d.pool2&&d.pool2.n)|0,who:L(d.pool2&&d.pool2.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool3:{n:(d.pool3&&d.pool3.n)|0,nm:String((d.pool3&&d.pool3.nm)||'').slice(0,12),who:L(d.pool3&&d.pool3.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool:{n:(d.pool&&d.pool.n)|0,nm:String((d.pool&&d.pool.nm)||'').slice(0,12),who:L(d.pool&&d.pool.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},
+    hens:L(d.hens).map(h=>({id:h.id|0,name:String(h.name).slice(0,12),sp:'yblgp'.includes(h.sp)&&h.sp?h.sp:null,es:h.es|0,my:h.my?1:0,dc:(h.dc&&typeof h.dc==='object')?h.dc:{},stage:h.stage==='egg'?'egg':'chick',warmth:h.warmth|0,food:h.food|0,joy:h.joy|0,clean:h.clean|0,energy:h.energy|0,growth:h.growth|0,days:h.days|0})),
+    prices:Object.assign({egg:8,exp:50,mys:100,deco:5,tag:10,sell:[4,10,20,40]},d.prices||{}),pool2:{n:(d.pool2&&d.pool2.n)|0,who:L(d.pool2&&d.pool2.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool3:{n:(d.pool3&&d.pool3.n)|0,nm:String((d.pool3&&d.pool3.nm)||'').slice(0,12),who:L(d.pool3&&d.pool3.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool:{n:(d.pool&&d.pool.n)|0,nm:String((d.pool&&d.pool.nm)||'').slice(0,12),who:L(d.pool&&d.pool.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},
     top:L(d.top).map(x=>[String(x[0]).slice(0,20),x[1]|0]),today:L(d.today).map(x=>[String(x[0]).slice(0,20),x[1]|0]),log:L(d.log).map(l=>({n:String(l.n).slice(0,20),a:String(l.a).slice(0,40),ago:l.ago|0}))};
   const l0=pt.log[0],sig=l0?l0.n+'|'+l0.a:'',AK={'餵食':'feed','陪玩':'play','洗澡':'wash','哄睡':'sleep'};
   if(ptSig!==null&&sig!==ptSig&&l0&&l0.ago<10&&AK[l0.a])ptAnim={k:AK[l0.a],until:Date.now()+7000};
