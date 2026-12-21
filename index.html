@@ -704,7 +704,7 @@ function addMsg(d,isMe){
   const t=typeof d.t==='string'?d.t.slice(0,500):'';
   const img=typeof d.d==='string'&&d.d.startsWith('data:image/jpeg;base64,')?d.d:null;
   if(!t&&!img)return;
-  pushMsg({kind:'msg',id:String(d.id||''),n:String(d.n).slice(0,20),t,img,time:hm(+d.ts||Date.now()),me:isMe,ci:d.ci|0,rx:{},notes:[],q:qOf(d.q)});
+  pushMsg({kind:'msg',id:String(d.id||''),u:d.u|0,n:String(d.n).slice(0,20),t,img,time:hm(+d.ts||Date.now()),me:isMe,ci:d.ci|0,rx:{},notes:[],q:qOf(d.q)});
 }
 function loadHist(list){                       // 進房前的最近 10 則訊息
   if(!Array.isArray(list))return;
@@ -714,7 +714,7 @@ function loadHist(list){                       // 進房前的最近 10 則訊�
     const t=typeof e.t==='string'?e.t.slice(0,500):'';
     const img=typeof e.d==='string'&&e.d.startsWith('data:image/jpeg;base64,')?e.d:null;
     if(!t&&!img&&!e.del)continue;
-    const m={kind:'msg',id,n:String(e.n).slice(0,20),t,img,time:hm(+e.ts||Date.now()),me:false,ci:e.ci|0,rx:{},notes:[],q:qOf(e.q)};
+    const m={kind:'msg',id,u:e.u|0,n:String(e.n).slice(0,20),t,img,time:hm(+e.ts||Date.now()),me:false,ci:e.ci|0,rx:{},notes:[],q:qOf(e.q)};
     if(e.del)m.deleted=true;
     for(const [em,arr] of (Array.isArray(e.rx)?e.rx:[])){
       if(!EMOJIS.includes(em)||!Array.isArray(arr))continue;
