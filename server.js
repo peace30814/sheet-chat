@@ -138,16 +138,19 @@ function walletAdd(iph, name, d) {
   w.n += d; w.name = name; w.t = Date.now(); wallets.set(iph, w); walletSave(iph); walletPush(iph); wlistPush(); return true;
 }
 /* ---------- 名字後面的小標籤：瘋狂撿蛋俠（目前房間裡撿最多蛋的人）、花蛋貼的標籤 ---------- */
-const tagSig = new Map();
+const tagSig = new Map(), ipIds = new Map();
 function wEntry(iph, name) {
   let w = wallets.get(iph); if (!w) { if (wallets.size >= 3000) return null; w = { n: 0, name, t: Date.now() }; wallets.set(iph, w); }
   return w;
 }
 function tagsMsg(room, set) {
-  const now = Date.now(); let top = null, best = 0;
-  for (const c of set) { const w = wallets.get(c.iph); const k = (w && w.pk) || 0; if (k > best || (k === best && k > 0 && top && c.iph === top)) { best = k; top = c.iph; } }
-  const list = [];
-  for (const c of set) { const w = wallets.get(c.iph), lb = w && w.tag && w.tag.exp > now ? w.tag.t : ''; const cr = top && c.iph === top ? 1 : 0; if (cr || lb) list.push([c.id, cr, lb]); }
+  const now = Date.now(); let top = null, best = 0, bt = 0;                       // 這個房間累計撿最多蛋的 IP（不管現在在不在線，一直掛著）
+  for (const [iph, w] of wallets) { const r = w.rp && w.rp[room]; if (r && (r.n > best || (r.n === best && r.t < bt))) { best = r.n; bt = r.t; top = iph; } }
+  const ids = ipIds.get(room) || new Map(), list = [];
+  for (const [iph, idl] of ids) {
+    const w = wallets.get(iph), lb = w && w.tag && w.tag.exp > now ? w.tag.t : '', cr = top && iph === top ? 1 : 0;
+    if (cr || lb) for (const id of idl) list.push([id, cr, lb]);
+  }
   return JSON.stringify({ type: 'tags', list });
 }
 function tagsPush(room, force) {
@@ -180,6 +183,10 @@ const HEN_NAMES = ['小黃', '小黑', '咕咕', '布丁', '小米', '豆豆', '
 const SP_NAME = { y: '黃羽雞', b: '黑羽雞', l: '獅頭雞', g: '綠殼蛋雞', p: '貴妃雞' };
 const SELL = [4, 10, 20, 40], formOf = g => g < 20 ? 0 : g < 60 ? 1 : g < 150 ? 2 : 3, FORM_NAME = ['雛雞', '小雞', '大雞', '成雞'];
 const DECO = ['hat', 'bow', 'glasses', 'beard', 'neck'];
+const fairSp = (hens, opts) => {                      // 平均一點：優先抽這個雞園裡目前最少的品種
+  const cnt = o => hens.filter(h => h.sp === o).length, m = Math.min(...opts.map(cnt));
+  return pick(opts.filter(o => cnt(o) === m));
+};
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const newHen = (id, name, now, mys) => ({ id, name, sp: null, es: mys ? 3 : pick([0, 1, 2]), my: mys ? 1 : 0, dc: {}, stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now });
 function gardenUp(p) {                                                           // 舊版（單隻）資料升級成雞園
@@ -520,7 +527,7 @@ wss.on('connection', (ws, req) => {
     const d0 = new Date(), loc = (((d0.getUTCHours() * 60 + d0.getUTCMinutes() - tzv) % 1440) + 1440) % 1440;
     ws.offDone = loc >= ws.off;                                         // 進來時已經過了就不提醒
   }
-  ws.id = nextUid++; ws.ci = ci; ws.name = name; ws.alive = true; ws.stamps = []; ws.dstamps = [];
+  ws.id = nextUid++; { const m0 = ipIds.get(room) || new Map(); ipIds.set(room, m0); const l0 = m0.get(ws.iph) || []; m0.set(ws.iph, l0); l0.push(ws.id); if (l0.length > 40) l0.shift(); } ws.ci = ci; ws.name = name; ws.alive = true; ws.stamps = []; ws.dstamps = [];
   set.add(ws);
   todos.get(room).set(ws.id, Array.from({ length: 10 }, () => ({ t: '', c: 0 })));
   ws.on('pong', () => { ws.alive = true; });
@@ -614,7 +621,12 @@ wss.on('connection', (ws, req) => {
           if (!e || now > e.exp) return ws.send(JSON.stringify({ type: 'eggGone', id: Number(g.id) }));
           st.live.delete(Number(g.id));
           const ok = walletAdd(ws.iph, ws.name, 1);
-          if (ok) { const w0 = wallets.get(ws.iph); w0.pk = (w0.pk || 0) + 1; }
+          if (ok) {
+            const w0 = wallets.get(ws.iph); w0.pk = (w0.pk || 0) + 1; w0.rp = w0.rp || {};
+            const r0 = w0.rp[room] || { n: 0, t: 0 }; r0.n++; r0.t = Date.now(); w0.rp[room] = r0;
+            const ks = Object.keys(w0.rp); if (ks.length > 20) delete w0.rp[ks[0]];
+            walletSave(ws.iph);
+          }
           const m = JSON.stringify({ type: 'eggGone', id: Number(g.id), by: ws.name, ci: ws.ci });
           for (const c of set) if (c.readyState === 1) c.send(m);
           tagsPush(room);
@@ -631,7 +643,6 @@ wss.on('connection', (ws, req) => {
           const mid = String(g.mid || '').slice(0, 40), hm = histFind(room, mid) || (mlog.get(room) || []).find(x => x.id === mid);
           const text = String(g.text || '').replace(/[<>"'&\s]+/g, ' ').trim().slice(0, 8);
           if (!hm || !hm.i || !text) return;
-          if (hm.i === ws.iph) return ws.send(JSON.stringify({ type: 'eggErr', t: '不能幫自己（或同一個網路的人）貼標籤' }));
           if (!walletAdd(ws.iph, ws.name, -TAG_PRICE)) return ws.send(JSON.stringify({ type: 'eggErr', t: '蛋蛋不夠，貼標籤要 ' + TAG_PRICE + ' 顆' }));
           const w1 = wEntry(hm.i, hm.n); if (w1) { w1.tag = { t: text, by: ws.name, exp: Date.now() + TAG_MS }; walletSave(hm.i); }
           const m = JSON.stringify({ type: 'egghit', mid, by: ws.name, to: hm.n, tag: text });
@@ -738,7 +749,7 @@ wss.on('connection', (ws, req) => {
         const tl = p.tally[ws.iph] || { n: ws.name, c: 0, t: now }; tl.n = ws.name; tl.c++; tl.t = now; p.tally[ws.iph] = tl;
         p.log.unshift({ n: ws.name, a: A.label, t: now });
         for (const h of p.hens) if (h.stage === 'egg' && h.warmth >= 100) {
-          h.stage = 'chick'; h.sp = h.my ? pick(['g', 'p']) : pick(['y', 'b', 'l']); h.food = 70; h.joy = 70; h.clean = 80; h.energy = 80; h.growth = 0;
+          h.stage = 'chick'; h.sp = fairSp(p.hens, h.my ? ['g', 'p'] : ['y', 'b', 'l']); h.food = 70; h.joy = 70; h.clean = 80; h.energy = 80; h.growth = 0;
           p.log.unshift({ n: h.name, a: '孵化了！🐣（' + SP_NAME[h.sp] + '）', t: now });
         }
         p.log = p.log.slice(0, 12);
@@ -942,7 +953,7 @@ wss.on('connection', (ws, req) => {
     const bg = bgs.get(room);
     if (bg && bgRemove(bg, ws.id)) bgAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); bgs.delete(room); hists.delete(room); mlog.delete(room); eggSt.delete(room); tagSig.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); bgs.delete(room); hists.delete(room); mlog.delete(room); eggSt.delete(room); tagSig.delete(room); ipIds.delete(room); todos.delete(room); }
   });
 });
 
