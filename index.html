@@ -1634,7 +1634,6 @@ const FXHTML=(()=>{let h='';
   return h})();
 const tagMap=new Map();
 function tagApply(td,m){const t=tagMap.get(m.u);if(!t)return;
-  if(t[0]){const s=document.createElement('span');s.className='ntag crazy';s.textContent='瘋狂撿蛋俠';td.appendChild(s)}
   if(t[1]){const s=document.createElement('span');s.className='ntag cus';s.textContent=t[1];td.appendChild(s)}}
 let ptPsig='',wallet=0,henEls=new Map(),ptCount=0;
 function henNew(h){

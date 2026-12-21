@@ -143,13 +143,11 @@ function wEntry(iph, name) {
   let w = wallets.get(iph); if (!w) { if (wallets.size >= 3000) return null; w = { n: 0, name, t: Date.now() }; wallets.set(iph, w); }
   return w;
 }
-function tagsMsg(room, set) {
-  const now = Date.now(); let top = null, best = 0, bt = 0;                       // 這個房間累計撿最多蛋的 IP（不管現在在不在線，一直掛著）
-  for (const [iph, w] of wallets) { const r = w.rp && w.rp[room]; if (r && (r.n > best || (r.n === best && r.t < bt))) { best = r.n; bt = r.t; top = iph; } }
-  const ids = ipIds.get(room) || new Map(), list = [];
+function tagsMsg(room, set) {                                                   // 只剩手動貼的標籤（「瘋狂撿蛋俠」已移除）
+  const now = Date.now(), ids = ipIds.get(room) || new Map(), list = [];
   for (const [iph, idl] of ids) {
-    const w = wallets.get(iph), lb = w && w.tag && w.tag.exp > now ? w.tag.t : '', cr = top && iph === top ? 1 : 0;
-    if (cr || lb) for (const id of idl) list.push([id, cr, lb]);
+    const w = wallets.get(iph), lb = w && w.tag && w.tag.exp > now ? w.tag.t : '';
+    if (lb) for (const id of idl) list.push([id, 0, lb]);
   }
   return JSON.stringify({ type: 'tags', list });
 }
