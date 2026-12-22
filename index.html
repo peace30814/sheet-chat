@@ -412,6 +412,47 @@ td.hasplat{position:relative;overflow:visible!important}
 .ntag{display:inline-block;font-size:10px;font-weight:400;line-height:1.3;padding:0 4px;margin-left:4px;border-radius:3px;vertical-align:middle;white-space:nowrap}
 .ntag.crazy{background:#fff1b8;border:1px solid #c9a227;color:#8a6d00}
 .ntag.cus{background:#dff5e1;border:1px solid #3a9d4f;color:#1f6b31}
+
+/* 小紙條 */
+.slipw{position:fixed;z-index:130;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);filter:drop-shadow(0 10px 18px rgba(0,0,0,.4));animation:slipin .28s ease-out}
+@keyframes slipin{from{opacity:0;transform:translate(-50%,-40%) rotate(-8deg) scale(.9)}to{opacity:1;transform:translate(-50%,-50%) rotate(-2deg) scale(1)}}
+.slip{position:relative;width:310px;min-height:270px;box-sizing:border-box;padding:14px 16px 40px;background:#fff7ae;color:#3b3200;clip-path:polygon(0 0,100% 0,100% calc(100% - 30px),calc(100% - 30px) 100%,0 100%);font-size:15px;line-height:26px}
+.slip::after{content:'';position:absolute;right:0;bottom:0;width:30px;height:30px;background:linear-gradient(135deg,#fff3a0 0,#d2bd45 50%,transparent 50%)}
+.slip h5{margin:0 0 4px;font-size:13px;color:#8a7a10;font-weight:600;line-height:18px}
+.slip textarea,.slip .stx{width:100%;box-sizing:border-box;min-height:150px;border:0;outline:0;resize:none;background:repeating-linear-gradient(transparent 0,transparent 25px,rgba(150,130,20,.28) 25px,rgba(150,130,20,.28) 26px);font:inherit;color:inherit;line-height:26px;padding:0;white-space:pre-wrap;word-break:break-word}
+.slip .sbt{position:absolute;left:12px;bottom:8px;display:flex;gap:6px}
+.slip .sbt button{border:1px solid #b8a32a;background:#fffbd0;color:#5a4b00;padding:2px 12px;border-radius:3px;cursor:pointer;font-size:13px}
+.slip .sbt button.pri{background:#f0c93b;font-weight:600}
+.slipn{position:fixed;z-index:125;right:16px;bottom:48px;background:#fff7ae;border:1px solid #c9b53c;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:8px 12px;font-size:13px;color:#3b3200;display:none;align-items:center;gap:10px;animation:slipin2 .3s ease-out;border-radius:3px}
+@keyframes slipin2{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+.slipn button{border:1px solid #b8a32a;background:#f0c93b;padding:2px 12px;border-radius:3px;cursor:pointer;font-weight:600}
+.tearw{position:fixed;z-index:131;left:50%;top:50%;width:310px;height:270px;margin:-135px 0 0 -155px;pointer-events:none}
+.tearw .th{position:absolute;inset:0;background:#fff7ae;padding:14px 16px;box-sizing:border-box;font-size:15px;line-height:26px;color:#3b3200;white-space:pre-wrap;word-break:break-word;overflow:hidden;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+.tearw .l{clip-path:polygon(0 0,58% 0,52% 10%,61% 22%,49% 35%,60% 48%,48% 61%,59% 74%,50% 88%,56% 100%,0 100%);animation:tearl .9s ease-in forwards}
+.tearw .r{clip-path:polygon(58% 0,100% 0,100% 100%,56% 100%,50% 88%,59% 74%,48% 61%,60% 48%,49% 35%,61% 22%,52% 10%);animation:tearr .9s ease-in forwards}
+@keyframes tearl{0%{transform:none}25%{transform:translate(-14px,-6px) rotate(-5deg)}100%{transform:translate(-120px,260px) rotate(-28deg);opacity:0}}
+@keyframes tearr{0%{transform:none}25%{transform:translate(14px,-4px) rotate(5deg)}100%{transform:translate(130px,300px) rotate(24deg);opacity:0}}
+#slipbox{position:fixed;z-index:95;right:12px;top:96px;width:300px;max-height:70vh;overflow:auto;background:#fffde8;border:1px solid #c9b53c;box-shadow:0 6px 18px rgba(0,0,0,.3);display:none;color:#3b3200}
+#slipbox h4{margin:0;padding:6px 10px;background:#f0c93b;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+#slipbox h4 button{border:0;background:transparent;cursor:pointer;font-size:14px}
+.sli{margin:8px;padding:8px 10px 6px;background:#fff7ae;border:1px solid #e3d36e;font-size:13px;line-height:20px;white-space:pre-wrap;word-break:break-word;box-shadow:1px 2px 4px rgba(0,0,0,.15)}
+.sli small{display:block;color:#8a7a10}.sli button{border:0;background:transparent;cursor:pointer;color:#a33;font-size:12px;float:right}
+/* 雞園背景、蛋殼 */
+.ptimg[data-bg=grass]{background:radial-gradient(circle at 12% 84%,#fff 3px,#ffd9e8 4px,transparent 5px),radial-gradient(circle at 78% 90%,#fff 3px,#fff0a0 4px,transparent 5px),radial-gradient(circle at 44% 94%,#fff 2px,#ffd9e8 3px,transparent 4px),radial-gradient(circle at 90% 12%,#fff4a8 0 16px,transparent 17px),radial-gradient(ellipse 65% 18% at 22% 56%,#86cc66 98%,transparent 100%),radial-gradient(ellipse 60% 16% at 82% 57%,#74bd55 98%,transparent 100%),linear-gradient(to bottom,#a8dcff 0,#e1f4ff 54%,#6cb94c 54%,#4f9e3a 100%)}
+.ptimg[data-bg=sea]{background:radial-gradient(circle at 88% 13%,#ffe27a 0 17px,transparent 18px),radial-gradient(circle at 10px 12px,transparent 7px,rgba(255,255,255,.6) 8px,transparent 10px) 0 118px/40px 14px repeat-x,radial-gradient(circle at 20px 12px,transparent 7px,rgba(255,255,255,.35) 8px,transparent 10px) 0 150px/40px 14px repeat-x,linear-gradient(to bottom,#9bd8ff 0,#dff3ff 36%,#46a6e4 36%,#2380c0 70%,#f5e2ae 70%,#e8cc8a 100%)}
+.shell{display:none;position:absolute;left:6px;bottom:5px;width:50px;height:34px;z-index:3;pointer-events:none}
+.ptimg[data-sh="1"] .shell{display:block}
+.shell path{fill:var(--sc,#f7f3ea);stroke:rgba(0,0,0,.35);stroke-width:1;stroke-linejoin:round}
+.bgpal{position:fixed;z-index:97;background:#fff;color:#000;border:1px solid #888;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:8px;width:236px;font-size:12px}
+.bgpal h4{margin:6px 0 3px;font-size:12px;font-weight:600}
+.bgpal .bgo{display:flex;gap:6px;margin-bottom:4px}.bgpal .bgo button{flex:1;padding:6px 0;cursor:pointer;border:1px solid #aaa;background:#f6f6f6;font-size:13px}
+.bgpal .pg{display:grid;grid-template-columns:repeat(10,1fr);gap:2px}
+.bgpal .sw{width:100%;aspect-ratio:1;border:1px solid #ccc;padding:0;cursor:pointer}
+.bgpal .more{margin-top:6px;width:100%;padding:4px;cursor:pointer}
+#almn{flex:1 1 0;min-width:0;margin-left:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#000;padding:4px 10px 4px 0}
+:root[data-theme="dark"] #almn{color:var(--text)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #almn{color:var(--text)}}
+.sheets span{flex-shrink:0}
 .gmenu{position:fixed;z-index:96;background:#fff;color:#000;border:1px solid #888;box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:13px}
 .gmenu div{padding:6px 14px;cursor:pointer;white-space:nowrap}.gmenu div:hover{background:#e8f0fe}
 #hens[data-n="5"] .hcard,#hens[data-n="6"] .hcard,#hens[data-n="7"] .hcard,#hens[data-n="8"] .hcard{zoom:.5}
@@ -461,7 +502,7 @@ td.hasplat{position:relative;overflow:visible!important}
 <hr><b>大家的蛋蛋</b><div id="wlist"></div><hr><b>合資買新蛋</b><div id="ppool"></div><hr><b>擴建雞園</b><div id="pexp"></div><hr><b>神秘盲盒蛋</b><div id="pmys"></div></div></div>
 <div><div class="pcard" style="min-width:250px"><b>照顧紀錄</b><div id="plog"></div></div><div class="pcard" style="min-width:200px"><b>今日照顧排行（17:30 結算）</b><div id="ptoday"></div></div><div class="pcard" style="min-width:200px"><b>累計照顧排行</b><div id="ptop"></div></div></div>
 </div></div>
-<div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span id="tab6">年度成長盤點</span><span>+</span></div>
+<div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span id="tab6">年度成長盤點</span><span>+</span><div id="almn"></div></div>
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
@@ -481,6 +522,8 @@ td.hasplat{position:relative;overflow:visible!important}
 <footer><span id="err"></span><button id="btn">進入</button></footer>
 </div></div>
 
+<div class="slipn" id="slipn"><span id="slipnt"></span><button id="slipno">打開</button></div>
+<div id="slipbox"><h4><span>📮 紙條庫</span><button id="slipbx" title="關閉">✕</button></h4><div id="slipl"></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const W=[64,90,460,130,64,64,64,64,64,64];
@@ -508,7 +551,12 @@ let callTo=1;
 function callMe(txt,to){const c=$('callme');c.textContent=txt||'有人叫你，請回報';callTo=to||1;c.style.display='block';clearTimeout(callT);callT=setTimeout(()=>c.style.display='none',12000)}
 $('callme').onclick=()=>{$('callme').style.display='none';showSheet(callTo)};
 let baseTitle='Excel',unread=false,mentioned=false;
-function setTitle(){document.title=(mentioned?'（！）':unread?'🔴 ':'')+(typeof bossOn!=='undefined'&&bossOn?'2026Q4 銷售彙總.xlsx - Excel':baseTitle)}
+let blinkT=0,blinkOn=true;
+function setTitle(){
+  const boss=typeof bossOn!=='undefined'&&bossOn,base=boss?'2026Q4 銷售彙總.xlsx - Excel':baseTitle,alert=unread||mentioned;
+  if(alert&&!blinkT)blinkT=setInterval(()=>{blinkOn=!blinkOn;setTitle()},900);
+  if(!alert&&blinkT){clearInterval(blinkT);blinkT=0;blinkOn=true}
+  document.title=(alert&&blinkOn?(mentioned?'🔴（！）':'🔴 '):alert?'⚪ ':'')+base}
 function clearUnread(){if(unread||mentioned){unread=false;mentioned=false;setTitle()}}
 addEventListener('focus',()=>{if(!document.hidden)clearUnread()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.hasFocus())clearUnread()});
@@ -533,7 +581,7 @@ function rxBox(m){
   box.appendChild(a);
   const rp=document.createElement('button');rp.className='rxadd';rp.textContent='↩';rp.title='回覆這則訊息';
   rp.onclick=ev=>{ev.stopPropagation();setReply(m)};box.appendChild(rp);
-  const eb=document.createElement('button');eb.className='rxadd';eb.textContent='🥚';eb.title='送蛋 / 貼標籤';
+  const eb=document.createElement('button');eb.className='rxadd';eb.textContent='⋯';eb.title='更多：送蛋／貼標籤／傳小紙條';
   eb.onclick=ev=>{ev.stopPropagation();giftMenu(eb,m)};box.appendChild(eb);
   return box;
 }
@@ -905,6 +953,11 @@ function connect(){
       case 'egg':eggDrop(d);break;
       case 'eggGone':eggGone(d.id);break;
       case 'eggGot':eggToast('🥚 撿到一顆蛋！');break;
+      case 'slip':slipQ.push({from:String(d.from).slice(0,20),t:String(d.t).slice(0,300)});slipNotice();if(document.hidden||!document.hasFocus()){unread=true;setTitle()}break;
+      case 'slipOk':eggToast('💌 小紙條已送給 '+String(d.to).slice(0,20));break;
+      case 'slipErr':eggToast(d.t||'紙條送不出去');break;
+      case 'alm':{const a=$('almn');if(a){a.textContent='宜：'+d.yi+'，忌：'+d.ji;a.title='今日農民曆　宜：'+d.yi+'，忌：'+d.ji}break}
+      case 'today':pushMsg({kind:'sys',t:String(d.t).slice(0,200),time:hm(Date.now()),me:false});break;
       case 'eggErr':eggToast(d.t||'沒辦法');break;
       case 'egghit':eggHit(d);break;
       case 'settle':ptSettleShow(d,false);break;
@@ -1638,7 +1691,7 @@ function tagApply(td,m){const t=tagMap.get(m.u);if(!t)return;
 let ptPsig='',wallet=0,henEls=new Map(),ptCount=0;
 function henNew(h){
   const c=document.createElement('div');c.className='hcard';
-  c.innerHTML='<div class="hname"></div><div class="ptimg"><div class="pglow"></div><div class="pshadow"></div><div class="hb"><img class="pim" alt=""><div class="dcl"><i class="dc dc-hat">🎩</i><i class="dc dc-bow">🎀</i><i class="dc dc-glasses">🕶️</i><i class="dc dc-beard"></i><i class="dc dc-neck">📿</i></div><b class="qm">?</b><div class="pfx">'+FXHTML+'</div></div><div class="ptub"></div></div><div class="pbub"></div><div class="hdeco"></div><div class="hbars"></div>';
+  c.innerHTML='<div class="hname"></div><div class="ptimg"><svg class="shell" viewBox="0 0 50 34"><path d="M3 14 L10 20 L15 11 L22 20 L28 10 L34 20 L40 12 L47 15 C47 27 38 33 25 33 C12 33 3 27 3 14 Z"/></svg><div class="pglow"></div><div class="pshadow"></div><div class="hb"><img class="pim" alt=""><div class="dcl"><i class="dc dc-hat">🎩</i><i class="dc dc-bow">🎀</i><i class="dc dc-glasses">🕶️</i><i class="dc dc-beard"></i><i class="dc dc-neck">📿</i></div><b class="qm">?</b><div class="pfx">'+FXHTML+'</div></div><div class="ptub"></div></div><div class="pbub"></div><div class="hdeco"></div><div class="hbars"></div>';
   return {el:c,key:'',id:h.id};
 }
 function ptRender(h,o,m){
@@ -1710,11 +1763,17 @@ function ptPaint(){
     if(hz.children[i]!==o.el)hz.insertBefore(o.el,hz.children[i]||null);
     const stg=h.stage==='egg'?'蛋':PT_STAGE[ptForm(h.growth)];
     const left=h.stage==='egg'?0:[20,60,150,Infinity][ptForm(h.growth)]-h.growth;
+    { const bx2=o.el.querySelector('.ptimg');
+      if(h.bg==='grass'||h.bg==='sea'){bx2.dataset.bg=h.bg;bx2.style.background=''}
+      else if(/^#[0-9a-f]{6}$/i.test(h.bg||'')){bx2.dataset.bg='';bx2.style.background=h.bg}
+      else{bx2.dataset.bg='';bx2.style.background=''}
+      bx2.dataset.sh=h.stage!=='egg'?1:0;bx2.style.setProperty('--sc',['#f7f3ea','#c8935f','#f1e0b0','#e9d9f5'][(h.es|0)%4]) }
     const nm=o.el.querySelector('.hname');nm.textContent='';
     const b=document.createElement('b');b.textContent=h.name;nm.appendChild(b);const rb=document.createElement('button');rb.textContent='✎';rb.title='改名字';rb.style.cssText='border:0;background:transparent;cursor:pointer;font-size:13px';rb.onclick=()=>{const v=prompt('幫「'+h.name+'」取新名字（最多 12 字）',h.name);if(v&&v.trim())tx({pt:{a:'rename',id:h.id,name:v.trim()}})};nm.appendChild(rb);
     nm.appendChild(document.createTextNode('　'+(h.sp?SPN[h.sp]+'・':'')+stg+'・第 '+h.days+' 天'+(h.stage==='egg'?'・保暖到 100% 孵化':left===Infinity?'':'・再 '+left+' 次長大')));
     const bars=h.stage==='egg'?[['溫度','warmth','#ff8a1f']]:[['飽足','food','#4caf50'],['心情','joy','#ff6f91'],['清潔','clean','#29b6f6'],['體力','energy','#ffb300']];
     const hd=o.el.querySelector('.hdeco');hd.textContent='';
+    { const bb2=document.createElement('button');bb2.className='dcb'+(h.bg?' on':'');bb2.style.cssText+=';font-size:13px;opacity:1';bb2.textContent='🖼️ 背景';bb2.title='花 '+pt.prices.bg+' 顆蛋幫 '+h.name+' 換背景';bb2.onclick=ev=>{ev.stopPropagation();bgPal(bb2,h)};hd.appendChild(bb2) }
     if(h.stage!=='egg'){[['hat','🎩','帽子'],['bow','🎀','蝴蝶結'],['glasses','🕶️','墨鏡'],['beard','🥸','鬍子'],['neck','📿','項鍊']].forEach(([k,em,lb])=>{
       const b=document.createElement('button');b.className='dcb'+(h.dc[k]?' on':'');b.textContent=k==='beard'?'':em;if(k==='beard'){b.classList.add('mus')}
       b.title=h.dc[k]?'拿掉'+lb:'花 '+pt.prices.deco+' 顆蛋幫牠戴上'+lb;b.onclick=()=>{$('pmsg').textContent='';tx({pt:{a:'deco',id:h.id,k}})};hd.appendChild(b)})}
@@ -1796,8 +1855,8 @@ function ptMsg(d){
   const n0=pt?pt.hens.length:0;
   wallet=d.wallet|0;
   pt={name:String(d.name).slice(0,12),max:d.max|0||4,price:d.price|0||8,crown:String(d.crown||'').slice(0,20),settle:d.settle||null,wl:(Array.isArray(d.wl)?d.wl:[]).map(x=>[String(x[0]).slice(0,20),x[1]|0]),
-    hens:L(d.hens).map(h=>({id:h.id|0,name:String(h.name).slice(0,12),sp:'yblgp'.includes(h.sp)&&h.sp?h.sp:null,es:h.es|0,my:h.my?1:0,dc:(h.dc&&typeof h.dc==='object')?h.dc:{},stage:h.stage==='egg'?'egg':'chick',warmth:h.warmth|0,food:h.food|0,joy:h.joy|0,clean:h.clean|0,energy:h.energy|0,growth:h.growth|0,days:h.days|0})),
-    prices:Object.assign({egg:8,exp:50,mys:100,deco:5,tag:10,sell:[4,10,20,40]},d.prices||{}),pool2:{n:(d.pool2&&d.pool2.n)|0,who:L(d.pool2&&d.pool2.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool3:{n:(d.pool3&&d.pool3.n)|0,nm:String((d.pool3&&d.pool3.nm)||'').slice(0,12),who:L(d.pool3&&d.pool3.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool:{n:(d.pool&&d.pool.n)|0,nm:String((d.pool&&d.pool.nm)||'').slice(0,12),who:L(d.pool&&d.pool.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},
+    hens:L(d.hens).map(h=>({id:h.id|0,name:String(h.name).slice(0,12),sp:'yblgp'.includes(h.sp)&&h.sp?h.sp:null,es:h.es|0,my:h.my?1:0,dc:(h.dc&&typeof h.dc==='object')?h.dc:{},bg:/^(grass|sea|#[0-9a-fA-F]{6})$/.test(h.bg||'')?h.bg:'',stage:h.stage==='egg'?'egg':'chick',warmth:h.warmth|0,food:h.food|0,joy:h.joy|0,clean:h.clean|0,energy:h.energy|0,growth:h.growth|0,days:h.days|0})),
+    prices:Object.assign({egg:8,exp:50,mys:100,deco:5,bg:50,tag:10,sell:[4,10,20,40]},d.prices||{}),pool2:{n:(d.pool2&&d.pool2.n)|0,who:L(d.pool2&&d.pool2.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool3:{n:(d.pool3&&d.pool3.n)|0,nm:String((d.pool3&&d.pool3.nm)||'').slice(0,12),who:L(d.pool3&&d.pool3.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},pool:{n:(d.pool&&d.pool.n)|0,nm:String((d.pool&&d.pool.nm)||'').slice(0,12),who:L(d.pool&&d.pool.who).map(x=>[String(x[0]).slice(0,20),x[1]|0])},
     top:L(d.top).map(x=>[String(x[0]).slice(0,20),x[1]|0]),today:L(d.today).map(x=>[String(x[0]).slice(0,20),x[1]|0]),log:L(d.log).map(l=>({n:String(l.n).slice(0,20),a:String(l.a).slice(0,40),ago:l.ago|0}))};
   const l0=pt.log[0],sig=l0?l0.n+'|'+l0.a:'',AK={'餵食':'feed','陪玩':'play','洗澡':'wash','哄睡':'sleep'};
   if(ptSig!==null&&sig!==ptSig&&l0&&l0.ago<10&&AK[l0.a])ptAnim={k:AK[l0.a],until:Date.now()+7000};
@@ -1843,12 +1902,93 @@ function giftMenu(btn,m){
   document.querySelectorAll('.gmenu').forEach(x=>x.remove());
   const r=btn.getBoundingClientRect(),g=document.createElement('div');g.className='gmenu';g.style.left=Math.min(r.left,innerWidth-190)+'px';g.style.top=(r.bottom+2)+'px';
   const add=(t,f)=>{const d=document.createElement('div');d.textContent=t;d.onclick=ev=>{ev.stopPropagation();g.remove();f()};g.appendChild(d)};
+  add('💌 傳小紙條給他',()=>slipWrite(m));
   add('🥚 送他一顆蛋',()=>tx({eg:{a:'throw',mid:m.id}}));
   add('🏷️ 幫他增加標籤（10 顆蛋）',()=>{const t=prompt('要貼在「'+m.n+'」名字後面的標籤（最多 8 個字，維持 24 小時）','');if(t&&t.trim())tx({eg:{a:'tag',mid:m.id,text:t.trim()}})});
   const tg=tagMap.get(m.u);if(tg&&tg[1])add('🧹 移除他的標籤「'+tg[1]+'」（免費）',()=>tx({eg:{a:'untag',mid:m.id}}));
   document.body.appendChild(g);
   setTimeout(()=>document.addEventListener('click',()=>g.remove(),{once:true}),0);
 }
+
+
+/* ---- 雞園背景選單 ---- */
+function bgPal(btn,h){
+  document.querySelectorAll('.bgpal').forEach(x=>x.remove());
+  const r=btn.getBoundingClientRect(),p=document.createElement('div');p.className='bgpal';
+  p.style.left=Math.max(4,Math.min(r.left,innerWidth-250))+'px';p.style.top=Math.min(r.bottom+2,innerHeight-330)+'px';
+  p.addEventListener('click',e=>e.stopPropagation());
+  const price=pt.prices.bg,go=v=>{
+    const nm={grass:'🌿 草地',sea:'🏖️ 海邊','':'白色（免費）'}[v]||'這個顏色';
+    if(v===''||confirm('花 '+price+' 顆蛋，幫「'+h.name+'」換成「'+nm+'」背景？'))tx({pt:{a:'bg',id:h.id,v}});p.remove()};
+  const t0=document.createElement('h4');t0.textContent='幫「'+h.name+'」換背景（'+price+' 顆蛋）';p.appendChild(t0);
+  const row=document.createElement('div');row.className='bgo';
+  [['grass','🌿 草地'],['sea','🏖️ 海邊'],['','⬜ 白色']].forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>go(v);row.appendChild(b)});
+  p.appendChild(row);
+  const sw=(c,box)=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.title=c;b.onclick=()=>go(c.toLowerCase());box.appendChild(b)};
+  const ttl=t=>{const e=document.createElement('h4');e.textContent=t;p.appendChild(e)};
+  ttl('佈景主題色彩');let g=document.createElement('div');g.className='pg';p.appendChild(g);
+  THEME.forEach(c=>sw(c,g));[[.8,1],[.6,1],[.4,1],[.25,0],[.5,0]].forEach(([q,w])=>THEME.forEach(c=>sw(mix(c,q,w),g)));
+  ttl('標準色彩');g=document.createElement('div');g.className='pg';p.appendChild(g);STD.forEach(c=>sw(c,g));
+  const more=document.createElement('button');more.className='more';more.textContent='🎨 其他色彩…';
+  const cc=document.createElement('input');cc.type='color';cc.style.display='none';more.onclick=()=>cc.click();cc.onchange=()=>go(cc.value.toLowerCase());
+  p.appendChild(more);p.appendChild(cc);
+  document.body.appendChild(p);
+  setTimeout(()=>document.addEventListener('click',()=>p.remove(),{once:true}),0);
+}
+/* ---- 小紙條 ---- */
+const SLIPKEY='slips_v1';
+const slipLoad=()=>{try{const a=JSON.parse(localStorage.getItem(SLIPKEY)||'[]');return Array.isArray(a)?a:[]}catch{return[]}};
+const slipSave=a=>{try{localStorage.setItem(SLIPKEY,JSON.stringify(a.slice(0,200)))}catch{}};
+const slipQ=[];
+function slipCount(){const b=$('slipbtn');if(b)b.textContent='📮 紙條庫'+(slipLoad().length?'（'+slipLoad().length+'）':'')}
+function slipPaper(head,body){
+  const w=document.createElement('div');w.className='slipw';
+  const s=document.createElement('div');s.className='slip';
+  const h=document.createElement('h5');h.textContent=head;s.appendChild(h);s.appendChild(body);w.appendChild(s);
+  const bt=document.createElement('div');bt.className='sbt';s.appendChild(bt);
+  document.body.appendChild(w);return {w,bt};
+}
+function slipWrite(m){
+  document.querySelectorAll('.slipw').forEach(x=>x.remove());
+  const ta=document.createElement('textarea');ta.maxLength=300;ta.placeholder='在這裡寫下要給 '+m.n+' 的話…';
+  const {w,bt}=slipPaper('💌 寫給 '+m.n+'（只有對方看得到）',ta);
+  const ok=document.createElement('button');ok.className='pri';ok.textContent='傳送';
+  const no=document.createElement('button');no.textContent='取消';
+  const send=()=>{const t=ta.value.trim();if(!t)return;tx({sl:{mid:m.id,t}});w.remove()};
+  ok.onclick=send;no.onclick=()=>w.remove();ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))send();if(e.key==='Escape')w.remove()});
+  bt.appendChild(ok);bt.appendChild(no);setTimeout(()=>ta.focus(),50);
+}
+function slipNotice(){
+  const n=$('slipn');if(!slipQ.length){n.style.display='none';return}
+  $('slipnt').textContent='💌 收到一張小紙條'+(slipQ.length>1?'（共 '+slipQ.length+' 張）':'')+'　來自 '+slipQ[0].from;n.style.display='flex';
+}
+function slipTear(text){
+  const t=document.createElement('div');t.className='tearw';
+  ['l','r'].forEach(c=>{const d=document.createElement('div');d.className='th '+c;d.textContent=text;t.appendChild(d)});
+  document.body.appendChild(t);setTimeout(()=>t.remove(),1000);
+}
+function slipOpen(){
+  const s=slipQ.shift();if(!s)return;slipNotice();
+  document.querySelectorAll('.slipw').forEach(x=>x.remove());
+  const bd=document.createElement('div');bd.className='stx';bd.textContent=s.t;
+  const {w,bt}=slipPaper('💌 來自 '+s.from+' 的小紙條',bd);
+  const keep=document.createElement('button');keep.className='pri';keep.textContent='收藏';
+  const tear=document.createElement('button');tear.textContent='撕掉';
+  keep.onclick=()=>{const a=slipLoad();a.unshift({from:s.from,t:s.t,at:Date.now()});slipSave(a);slipCount();slipBoxRender();w.remove();eggToast('📮 已收藏到紙條庫')};
+  tear.onclick=()=>{w.remove();slipTear(s.t)};
+  bt.appendChild(keep);bt.appendChild(tear);
+}
+function slipBoxRender(){
+  const l=$('slipl');l.textContent='';const a=slipLoad();
+  if(!a.length){const e=document.createElement('div');e.className='sli';e.textContent='還沒有收藏的紙條。';l.appendChild(e);return}
+  a.forEach((x,i)=>{const d=document.createElement('div');d.className='sli';
+    const b=document.createElement('button');b.textContent='撕掉';b.onclick=()=>{const q=slipLoad();q.splice(i,1);slipSave(q);slipCount();slipBoxRender();slipTear(x.t)};d.appendChild(b);
+    const sm=document.createElement('small');sm.textContent=x.from+'　'+new Date(x.at).toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});d.appendChild(sm);
+    d.appendChild(document.createTextNode(x.t));l.appendChild(d)});
+}
+$('slipno').onclick=slipOpen;
+$('slipbx').onclick=()=>$('slipbox').style.display='none';
+function slipToggle(){const b=$('slipbox');if(b.style.display==='block'){b.style.display='none';return}slipBoxRender();b.style.display='block'}
 
 let cmLoaded=false,cmBusy=false;
 const CW=[46,620,90,200];
@@ -2028,6 +2168,7 @@ $('rb1').innerHTML=RIB;$('ttlbar').innerHTML=TTLBAR;
   const b=document.createElement('button');b.className='tb shot';b.textContent='✂ 截圖';b.title='截取螢幕畫面並傳送';b.onclick=shot;
   const z=document.createElement('button');z.className='tb boss';z.textContent='切換';z.title='快速切到報表畫面（Esc）';z.onclick=toggleBoss;
   const w=document.createElement('button');w.className='tb';w.textContent='📖 百科全書';w.title='管理關鍵字與描述';w.onclick=wkToggle;
+  const sb=document.createElement('button');sb.className='tb';sb.id='slipbtn';sb.title='收藏的小紙條';sb.onclick=slipToggle;$(id).insertBefore(sb,$(id).firstChild);slipCount();
   $(id).insertBefore(w,$(id).firstChild);$(id).insertBefore(z,$(id).firstChild);$(id).insertBefore(b,$(id).firstChild);
 });
 

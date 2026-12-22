@@ -176,7 +176,7 @@ const PET_ACT = {
   warm: { cd: 20, label: '幫蛋保暖' }, feed: { cd: 300, s: 'food', v: 30, label: '餵食' }, play: { cd: 180, s: 'joy', v: 25, x: { energy: -10, food: -5 }, label: '陪玩' },
   wash: { cd: 600, s: 'clean', v: 40, label: '洗澡' }, sleep: { cd: 900, s: 'energy', v: 40, label: '哄睡' },
 };
-const EGG_PRICE = 8, EXPAND_PRICE = 50, MYS_PRICE = 100, DECO_PRICE = 5, TAG_PRICE = 10, TAG_MS = 24 * 3600000, MAX_HENS = 4, BIG_HENS = 8;                                              // 合資買一顆新蛋要幾顆蛋；一個雞園最多幾隻
+const EGG_PRICE = 8, EXPAND_PRICE = 50, MYS_PRICE = 100, DECO_PRICE = 5, BG_PRICE = 50, TAG_PRICE = 10, TAG_MS = 24 * 3600000, MAX_HENS = 4, BIG_HENS = 8;                                              // 合資買一顆新蛋要幾顆蛋；一個雞園最多幾隻
 const HEN_NAMES = ['小黃', '小黑', '咕咕', '布丁', '小米', '豆豆', '芝麻', '阿福', '嘎嘎', '蛋捲', '麻糬', '花生'];
 const SP_NAME = { y: '黃羽雞', b: '黑羽雞', l: '獅頭雞', g: '綠殼蛋雞', p: '貴妃雞' };
 const SELL = [4, 10, 20, 40], formOf = g => g < 20 ? 0 : g < 60 ? 1 : g < 150 ? 2 : 3, FORM_NAME = ['雛雞', '小雞', '大雞', '成雞'];
@@ -210,8 +210,8 @@ function petMsg(key, iph) {
   for (const [n, c] of Object.entries(p.who || {})) tally[n] = (tally[n] || 0) + c;
   const top = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const today = Object.values(p.tally).sort((a, b) => b.c - a.c || a.t - b.t).slice(0, 5).map(v => [v.n, v.c]);
-  return JSON.stringify({ type: 'pt', ok: true, key, name: p.name, max: p.max || MAX_HENS, price: EGG_PRICE, prices: { egg: EGG_PRICE, exp: EXPAND_PRICE, mys: MYS_PRICE, deco: DECO_PRICE, tag: TAG_PRICE, sell: SELL },
-    hens: p.hens.map(h => ({ id: h.id, name: h.name, sp: h.sp, es: h.es || 0, my: h.my ? 1 : 0, dc: h.dc || {}, stage: h.stage, warmth: Math.round(h.warmth), food: Math.round(h.food), joy: Math.round(h.joy), clean: Math.round(h.clean), energy: Math.round(h.energy), growth: h.growth, days: Math.floor((now - h.born) / 86400000) + 1 })),
+  return JSON.stringify({ type: 'pt', ok: true, key, name: p.name, max: p.max || MAX_HENS, price: EGG_PRICE, prices: { egg: EGG_PRICE, exp: EXPAND_PRICE, mys: MYS_PRICE, deco: DECO_PRICE, bg: BG_PRICE, tag: TAG_PRICE, sell: SELL },
+    hens: p.hens.map(h => ({ id: h.id, name: h.name, sp: h.sp, es: h.es || 0, my: h.my ? 1 : 0, dc: h.dc || {}, bg: h.bg || '', stage: h.stage, warmth: Math.round(h.warmth), food: Math.round(h.food), joy: Math.round(h.joy), clean: Math.round(h.clean), energy: Math.round(h.energy), growth: h.growth, days: Math.floor((now - h.born) / 86400000) + 1 })),
     cd, top, today, crown: p.crown || '', wallet: walletOf(iph), wl: JSON.parse(wlistMsg(key)).list, settle: p.lastSettle || null,
     pool: { n: p.pool.n, nm: p.pool.nm || '', who: Object.values(p.pool.w).map(v => [v.n, v.c]) },
     pool2: { n: p.pool2.n, who: Object.values(p.pool2.w).map(v => [v.n, v.c]) }, pool3: { n: p.pool3.n, nm: p.pool3.nm || '', who: Object.values(p.pool3.w).map(v => [v.n, v.c]) },
@@ -237,6 +237,54 @@ function petSettle() {
   }
 }
 setInterval(petSettle, 30000);
+/* ---------- 農民曆（今日宜忌）與歷史上的今天 ---------- */
+let LJ = null, OC = null;
+try { LJ = require('lunar-javascript'); } catch (e) { console.log('lunar-javascript 未安裝，農民曆停用'); }
+try { OC = require('opencc-js').Converter({ from: 'cn', to: 'twp' }); } catch (e) { console.log('opencc-js 未安裝，文字不轉繁體'); }
+const toTw = t => { try { return OC ? OC(String(t)) : String(t); } catch { return String(t); } };
+const tpNow = () => { const t = new Date(Date.now() + 8 * 3600000 + Number(process.env.TEST_TIME_SHIFT || 0)); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), mins: t.getUTCHours() * 60 + t.getUTCMinutes(), day: t.toISOString().slice(0, 10) }; };
+const almCache = new Map();
+function almanacMsg() {
+  const n = tpNow(); if (!LJ) return null;
+  let r = almCache.get(n.day);
+  if (!r) {
+    try {
+      const l = LJ.Solar.fromYmd(n.y, n.m, n.d).getLunar(), f = a => (a && a.length ? a : ['無']).map(toTw).join('、');
+      r = JSON.stringify({ type: 'alm', day: n.day, yi: f(l.getDayYi()), ji: f(l.getDayJi()) });
+    } catch (e) { return null; }
+    almCache.clear(); almCache.set(n.day, r);
+  }
+  return r;
+}
+let almSent = '';
+setInterval(() => { const m = almanacMsg(); if (!m) return; const day = tpNow().day; if (day === almSent) return; almSent = day; for (const set of rooms.values()) for (const c of set) if (c.readyState === 1) c.send(m); }, 30000);
+const WIKI_URLS = (process.env.WIKI_URLS ? process.env.WIKI_URLS.split(',') : ['https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/{mm}/{dd}', 'https://api.wikimedia.org/feed/v1/wikipedia/zh/onthisday/events/{mm}/{dd}']);
+async function historyToday() {
+  const n = tpNow(), mm = String(n.m).padStart(2, '0'), dd = String(n.d).padStart(2, '0');
+  for (const u of WIKI_URLS) {
+    try {
+      const r = await fetch(u.replace('{mm}', mm).replace('{dd}', dd), { headers: { 'User-Agent': 'sheet-chat/1.0 (friends chat room)', 'Accept': 'application/json', 'Accept-Language': 'zh-tw' }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const ev = (j.events || []).filter(e => e && e.text && Number.isFinite(+e.year));
+      if (!ev.length) continue;
+      const good = ev.filter(e => e.text.length >= 8 && e.text.length <= 70), e = pick(good.length ? good : ev);
+      return '📜 歷史上的今天（' + n.m + '月' + n.d + '日）：' + (e.year < 0 ? '西元前' + (-e.year) : e.year) + ' 年，' + toTw(e.text).replace(/[。\s]+$/, '').slice(0, 110);
+    } catch (e) { /* 換下一個來源 */ }
+  }
+  return null;
+}
+let histDone = '', histTry = 0;
+setInterval(async () => {
+  const n = tpNow(); if (histDone === n.day || n.mins < 600 || n.mins >= 660) return;
+  if (histTry > 0 && Date.now() - histTry < 300000) return;                  // 失敗就 5 分鐘後再試
+  histTry = Date.now();
+  const t = await historyToday(); if (!t || histDone === n.day) return;
+  histDone = n.day; histTry = 0;
+  const m = JSON.stringify({ type: 'today', t });
+  for (const set of rooms.values()) for (const c of set) if (c.readyState === 1) c.send(m);
+}, 20000);
+
 /* ---------- 隨機掉蛋：每個房間不定時在畫面某處出現一顆蛋，先點到的人拿走 ---------- */
 const eggSt = new Map(); let nextEgg = 1;
 const eggDelay = () => process.env.EGG_FAST ? 2000 : (12 + Math.random() * 28) * 1000;
@@ -310,7 +358,7 @@ const HIST_N = 10, HIST_IMG = 4 * 1024 * 1024;
 const histFind = (room, id) => (hists.get(room) || []).find(m => m.id === id);
 const tdView = room => ({ type: 'tdsync', list: [...(todos.get(room) || new Map())].map(([u, r]) => ({ u, rows: r.map(x => [x.t, x.c]) })) });
 function mlogPush(room, m) {
-  const l = mlog.get(room) || []; mlog.set(room, l); l.push({ id: m.id, n: m.n, t: m.t, p: m.d ? 1 : 0, i: m.i });
+  const l = mlog.get(room) || []; mlog.set(room, l); l.push({ id: m.id, u: m.u, n: m.n, t: m.t, p: m.d ? 1 : 0, i: m.i });
   while (l.length > 200) l.shift();
 }
 function histPush(room, m) {
@@ -532,6 +580,7 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'hi', id: ws.id }));
   ws.send(JSON.stringify({ type: 'wallet', n: walletOf(ws.iph) }));
   setTimeout(() => tagsPush(room, true), 50);
+  { const am = almanacMsg(); if (am) ws.send(am); }
   { const st = eggSt.get(room), now0 = Date.now(); if (st) for (const [id, e] of st.live) if (e.exp > now0) ws.send(JSON.stringify({ type: 'egg', id, x: e.x, y: e.y, ttl: Math.round((e.exp - now0) / 1000) })); }
   sendPeers(set);
   if (board.list.length) ws.send(JSON.stringify({ type: 'sync', st: board.list }));
@@ -555,7 +604,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.eg || d.gm || d.rk || d.bg || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.eg || d.sl || d.gm || d.rk || d.bg || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -612,6 +661,20 @@ wss.on('connection', (ws, req) => {
           else { const o = b.entries.find(x => x.id === w.id); if (!o) return; o.k = c.k; o.d = c.d; }
         } else return;
         bookSave(ws.bkey); bookPush(ws.bkey);
+      } else if (d.sl) {                       // 傳小紙條：只送給對方（不存伺服器）
+        const g = d.sl, mid = String(g.mid || '').slice(0, 40), hm = histFind(room, mid) || (mlog.get(room) || []).find(x => x.id === mid);
+        const text = String(g.t || '').replace(/\r/g, '').trim().slice(0, 300);
+        const er = t => ws.send(JSON.stringify({ type: 'slipErr', t }));
+        if (!hm || !text) return;
+        if (ws.slAt && now - ws.slAt < 3000) return er('太快了，請稍等幾秒再傳下一張');
+        if (hm.u === ws.id) return er('不能傳紙條給自己');
+        let to = [...set].filter(c => c.readyState === 1 && c.id === hm.u);
+        if (!to.length && hm.i) to = [...set].filter(c => c.readyState === 1 && c !== ws && c.iph === hm.i);
+        if (!to.length) return er('對方目前不在房間裡，紙條送不出去');
+        ws.slAt = now;
+        const m = JSON.stringify({ type: 'slip', from: ws.name, ci: ws.ci, t: text, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+        for (const c of to) c.send(m);
+        ws.send(JSON.stringify({ type: 'slipOk', to: hm.n }));
       } else if (d.eg) {                       // 蛋蛋：撿掉落的蛋、砸蛋
         const g = d.eg, now = Date.now();
         if (g.a === 'pick') {
@@ -726,6 +789,16 @@ wss.on('connection', (ws, req) => {
           p.log.unshift({ n: ws.name, a: '賣掉了 ' + h.name + '（' + FORM_NAME[f] + '），換得 ' + price + ' 顆蛋', t: now }); p.log = p.log.slice(0, 12);
           const m = JSON.stringify({ type: 'sold', by: ws.name, hen: h.name, form: FORM_NAME[f], price, n });
           for (const c of set) if (c.readyState === 1) c.send(m);
+          petSave(ws.pkey); return petPush(ws.pkey);
+        }
+        if (w.a === 'bg') {                                // 花蛋幫這隻雞換背景（草地／海邊／純色；換回白底免費）
+          const h = p.hens.find(x => x.id === (w.id | 0)), v = String(w.v || '');
+          if (!h || !(v === '' || v === 'grass' || v === 'sea' || /^#[0-9a-fA-F]{6}$/.test(v))) return;
+          const nv = v.toLowerCase();
+          if ((h.bg || '') === nv) return;
+          if (nv !== '') { if (!walletAdd(ws.iph, ws.name, -BG_PRICE)) return out({ err: '你的蛋蛋不夠（換背景 ' + BG_PRICE + ' 顆）' }); }
+          h.bg = nv;
+          p.log.unshift({ n: ws.name, a: nv ? '幫 ' + h.name + ' 換了新背景' : '幫 ' + h.name + ' 換回白色背景', t: now }); p.log = p.log.slice(0, 12);
           petSave(ws.pkey); return petPush(ws.pkey);
         }
         if (w.a === 'rename') {

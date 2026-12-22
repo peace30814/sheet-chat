@@ -1,1 +1,1 @@
-{"name":"sheet-chat","version":"1.0.0","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"ws":"^8.18.0","firebase-admin":"^12.7.0"},"engines":{"node":">=18"}}
+{"name":"sheet-chat","version":"1.0.0","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"firebase-admin":"^12.7.0","lunar-javascript":"^1.7.9","opencc-js":"^1.4.2","ws":"^8.18.0"},"engines":{"node":">=18"}}
