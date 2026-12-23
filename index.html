@@ -218,6 +218,9 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 #plog div,#ptop div{background:var(--cell);margin:2px 0}
 #cgrid{flex:1;overflow:auto;background:var(--cell);display:none}
 #ct{table-layout:fixed}
+#hbar{position:sticky;top:0;z-index:4;background:#fff8dc;color:#000;border-bottom:1px solid var(--line);padding:4px 10px;font-size:13px;line-height:20px;white-space:normal}
+#cgrid thead th{top:29px}
+#ct td.ast{background:#f4f9ee;color:var(--text);font-weight:600}
 #ct td{white-space:normal;vertical-align:top;overflow-wrap:anywhere;height:auto;line-height:1.45;padding:3px 6px}
 #ct td.h{font-weight:700;background:var(--hdr);white-space:nowrap}
 #ct td.ctx{overflow:visible}
@@ -420,7 +423,7 @@ td.hasplat{position:relative;overflow:visible!important}
 .slip::after{content:'';position:absolute;right:0;bottom:0;width:30px;height:30px;background:linear-gradient(135deg,#fff3a0 0,#d2bd45 50%,transparent 50%)}
 .slip h5{margin:0 0 4px;font-size:13px;color:#8a7a10;font-weight:600;line-height:18px}
 .slip textarea,.slip .stx{width:100%;box-sizing:border-box;min-height:150px;border:0;outline:0;resize:none;background:repeating-linear-gradient(transparent 0,transparent 25px,rgba(150,130,20,.28) 25px,rgba(150,130,20,.28) 26px);font:inherit;color:inherit;line-height:26px;padding:0;white-space:pre-wrap;word-break:break-word}
-.slip .sbt{position:absolute;left:12px;bottom:8px;display:flex;gap:6px}
+.slip .sbt{position:absolute;left:12px;right:34px;bottom:6px;display:flex;gap:6px;flex-wrap:wrap}
 .slip .sbt button{border:1px solid #b8a32a;background:#fffbd0;color:#5a4b00;padding:2px 12px;border-radius:3px;cursor:pointer;font-size:13px}
 .slip .sbt button.pri{background:#f0c93b;font-weight:600}
 .slipn{position:fixed;z-index:125;right:16px;bottom:48px;background:#fff7ae;border:1px solid #c9b53c;box-shadow:0 4px 14px rgba(0,0,0,.3);padding:8px 12px;font-size:13px;color:#3b3200;display:none;align-items:center;gap:10px;animation:slipin2 .3s ease-out;border-radius:3px}
@@ -428,6 +431,9 @@ td.hasplat{position:relative;overflow:visible!important}
 .slipn button{border:1px solid #b8a32a;background:#f0c93b;padding:2px 12px;border-radius:3px;cursor:pointer;font-weight:600}
 .tearw{position:fixed;z-index:131;left:50%;top:50%;width:310px;height:270px;margin:-135px 0 0 -155px;pointer-events:none}
 .tearw .th{position:absolute;inset:0;background:#fff7ae;padding:14px 16px;box-sizing:border-box;font-size:15px;line-height:26px;color:#3b3200;white-space:pre-wrap;word-break:break-word;overflow:hidden;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+.tearw.tdrag .th{animation:none!important}
+.slip .shint{font-size:11px;color:#8a7a10;line-height:26px;margin-left:4px}
+.slip{user-select:none}.slip textarea{user-select:text}
 .tearw .l{clip-path:polygon(0 0,58% 0,52% 10%,61% 22%,49% 35%,60% 48%,48% 61%,59% 74%,50% 88%,56% 100%,0 100%);animation:tearl .9s ease-in forwards}
 .tearw .r{clip-path:polygon(58% 0,100% 0,100% 100%,56% 100%,50% 88%,59% 74%,48% 61%,60% 48%,49% 35%,61% 22%,52% 10%);animation:tearr .9s ease-in forwards}
 @keyframes tearl{0%{transform:none}25%{transform:translate(-14px,-6px) rotate(-5deg)}100%{transform:translate(-120px,260px) rotate(-28deg);opacity:0}}
@@ -490,7 +496,7 @@ td.hasplat{position:relative;overflow:visible!important}
 <div id="wkbook"><div class="bkh"><b id="wbn"></b><button id="wbc">關閉此百科</button></div><div id="wkf"><input id="wkk" maxlength="20" placeholder="關鍵字"><textarea id="wkd" maxlength="200" placeholder="描述文字（滑鼠移到關鍵字上會顯示）"></textarea><div class="r"><button id="wks">新增</button><button id="wkc" style="display:none">取消編輯</button></div></div><div id="wkl"></div></div></div>
 <div id="dropz">放開滑鼠，圖片就會直接傳送</div><div id="atm"></div><div id="callme">有人叫你，請回報</div>
 <div id="tgrid"><div id="tboard"></div></div>
-<div id="cgrid"><table id="ct"></table></div>
+<div id="cgrid"><div id="hbar">📜 歷史上的今天：讀取中…</div><table id="ct"></table></div>
 <div id="pgrid">
 <div id="pgate"><div class="pbox"><b>找回你們的雞園</b><input id="ppo" maxlength="40" placeholder="通關密語"><button class="pb" id="ppob">開啟</button></div><div class="pbox"><b>開一個新雞園（從一顆蛋開始）</b><input id="ppn" maxlength="12" placeholder="小雞的名字"><input id="ppc" maxlength="40" placeholder="設定通關密語（至少 4 個字）"><button class="pb" id="ppcb">開始孵蛋</button><div style="font-size:12px;color:var(--mute);max-width:220px;background:var(--cell)">密語是這個雞園的鑰匙，之後在任何房間輸入它就能叫回來，知道密語的人都能照顧牠們。</div></div><div id="pperr"></div></div>
 <div id="pmain" style="display:none">
@@ -953,11 +959,10 @@ function connect(){
       case 'egg':eggDrop(d);break;
       case 'eggGone':eggGone(d.id);break;
       case 'eggGot':eggToast('🥚 撿到一顆蛋！');break;
-      case 'slip':slipQ.push({from:String(d.from).slice(0,20),t:String(d.t).slice(0,300)});slipNotice();if(document.hidden||!document.hasFocus()){unread=true;setTitle()}break;
+      case 'slip':slipQ.push({from:String(d.from).slice(0,20),fu:d.fu|0,t:String(d.t).slice(0,300)});slipNotice();if(document.hidden||!document.hasFocus()){unread=true;setTitle()}break;
       case 'slipOk':eggToast('💌 小紙條已送給 '+String(d.to).slice(0,20));break;
       case 'slipErr':eggToast(d.t||'紙條送不出去');break;
       case 'alm':{const a=$('almn');if(a){a.textContent='宜：'+d.yi+'，忌：'+d.ji;a.title='今日農民曆　宜：'+d.yi+'，忌：'+d.ji}break}
-      case 'today':pushMsg({kind:'sys',t:String(d.t).slice(0,200),time:hm(Date.now()),me:false});break;
       case 'eggErr':eggToast(d.t||'沒辦法');break;
       case 'egghit':eggHit(d);break;
       case 'settle':ptSettleShow(d,false);break;
@@ -1949,12 +1954,12 @@ function slipPaper(head,body){
   document.body.appendChild(w);return {w,bt};
 }
 function slipWrite(m){
-  document.querySelectorAll('.slipw').forEach(x=>x.remove());
+  document.querySelectorAll('.slipw.cmp').forEach(x=>x.remove());
   const ta=document.createElement('textarea');ta.maxLength=300;ta.placeholder='在這裡寫下要給 '+m.n+' 的話…';
-  const {w,bt}=slipPaper('💌 寫給 '+m.n+'（只有對方看得到）',ta);
+  const {w,bt}=slipPaper('💌 寫給 '+m.n+'（只有對方看得到）',ta);w.classList.add('cmp');if(m.to){w.style.left='calc(50% + 26px)';w.style.top='calc(50% + 22px)'}
   const ok=document.createElement('button');ok.className='pri';ok.textContent='傳送';
   const no=document.createElement('button');no.textContent='取消';
-  const send=()=>{const t=ta.value.trim();if(!t)return;tx({sl:{mid:m.id,t}});w.remove()};
+  const send=()=>{const t=ta.value.trim();if(!t)return;tx({sl:m.to?{to:m.to,t}:{mid:m.id,t}});w.remove()};
   ok.onclick=send;no.onclick=()=>w.remove();ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))send();if(e.key==='Escape')w.remove()});
   bt.appendChild(ok);bt.appendChild(no);setTimeout(()=>ta.focus(),50);
 }
@@ -1967,16 +1972,34 @@ function slipTear(text){
   ['l','r'].forEach(c=>{const d=document.createElement('div');d.className='th '+c;d.textContent=text;t.appendChild(d)});
   document.body.appendChild(t);setTimeout(()=>t.remove(),1000);
 }
+function slipDrag(w,text){
+  const sp=w.querySelector('.slip');sp.style.touchAction='none';sp.style.cursor='grab';
+  let x0=0,y0=0,go=false,hv=null,fin=false;
+  sp.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;go=true;x0=e.clientX;y0=e.clientY;try{sp.setPointerCapture(e.pointerId)}catch{}sp.style.cursor='grabbing'});
+  sp.addEventListener('pointermove',e=>{
+    if(!go||fin)return;const dx=e.clientX-x0,dy=e.clientY-y0,ad=Math.abs(dx);
+    if(!hv&&ad>6){hv=document.createElement('div');hv.className='tearw tdrag';['l','r'].forEach(c=>{const d=document.createElement('div');d.className='th '+c;d.textContent=text;hv.appendChild(d)});document.body.appendChild(hv);w.style.visibility='hidden'}
+    if(!hv)return;
+    const L=hv.children[0],R=hv.children[1],k=Math.min(ad,170)/2,rot=Math.min(ad,170)/14,vy=Math.max(-20,Math.min(20,dy/4));
+    L.style.transform='translate('+(-k)+'px,'+vy+'px) rotate('+(-rot)+'deg)';R.style.transform='translate('+k+'px,'+(-vy)+'px) rotate('+rot+'deg)';
+    if(ad>=170){fin=true;L.style.transition=R.style.transition='transform .8s ease-in,opacity .8s';
+      L.style.transform='translate(-150px,420px) rotate(-34deg)';R.style.transform='translate(150px,470px) rotate(30deg)';L.style.opacity=R.style.opacity=0;
+      setTimeout(()=>{hv.remove();w.remove()},850)}
+  });
+  const up=()=>{if(!go)return;go=false;sp.style.cursor='grab';if(!fin&&hv){hv.remove();hv=null;w.style.visibility=''}};
+  sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
+}
 function slipOpen(){
   const s=slipQ.shift();if(!s)return;slipNotice();
   document.querySelectorAll('.slipw').forEach(x=>x.remove());
   const bd=document.createElement('div');bd.className='stx';bd.textContent=s.t;
   const {w,bt}=slipPaper('💌 來自 '+s.from+' 的小紙條',bd);
   const keep=document.createElement('button');keep.className='pri';keep.textContent='收藏';
-  const tear=document.createElement('button');tear.textContent='撕掉';
   keep.onclick=()=>{const a=slipLoad();a.unshift({from:s.from,t:s.t,at:Date.now()});slipSave(a);slipCount();slipBoxRender();w.remove();eggToast('📮 已收藏到紙條庫')};
-  tear.onclick=()=>{w.remove();slipTear(s.t)};
-  bt.appendChild(keep);bt.appendChild(tear);
+  const rp=document.createElement('button');rp.textContent='回信';rp.onclick=()=>slipWrite({to:s.fu,n:s.from});
+  bt.appendChild(keep);bt.appendChild(rp);
+  const hint=document.createElement('span');hint.className='shint';hint.textContent='✋ 按住左鍵左右拖拉，可以撕開';bt.appendChild(hint);
+  slipDrag(w,s.t);
 }
 function slipBoxRender(){
   const l=$('slipl');l.textContent='';const a=slipLoad();
@@ -1990,15 +2013,29 @@ $('slipno').onclick=slipOpen;
 $('slipbx').onclick=()=>$('slipbox').style.display='none';
 function slipToggle(){const b=$('slipbox');if(b.style.display==='block'){b.style.display='none';return}slipBoxRender();b.style.display='block'}
 
+function hbarSet(j){const h=$('hbar');if(!h)return;h.textContent='📜 '+((j&&j.hist)||'歷史上的今天：今天的資料暫時抓不到，稍後按「重新整理」再試。')}
 let cmLoaded=false,cmBusy=false;
 const CW=[46,620,90,200];
-function cmShell(){
+let cmN=1;
+function cmShell(ast){
   const t=$('ct');t.textContent='';
   const cg=document.createElement('colgroup');[40,...CW].forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});t.appendChild(cg);
   const th=document.createElement('thead'),hr=document.createElement('tr');hr.appendChild(document.createElement('th'));
   CW.forEach((_,c)=>{const h=document.createElement('th');h.textContent=cn(c);hr.appendChild(h)});th.appendChild(hr);t.appendChild(th);
   const tb=document.createElement('tbody');t.appendChild(tb);
-  cmRow(tb,1,[cmTd('#','h'),cmTd('今日台灣熱門事件（標題）','h'),cmTd('媒體數','h'),cmTd('新聞連結','h')]);
+  cmN=1;
+  const star=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+  const hd=cmTd('🔮','h');hd.className='h cm';
+  const lk=cmTd(null,'h');
+  if(ast&&ast.astro&&/^https:\/\/udn\.com\//.test(ast.astro.src||'')){const a=document.createElement('a');a.href=ast.astro.src;a.target='_blank';a.rel='noopener noreferrer';a.textContent='🔗 來源：聯合新聞網';lk.appendChild(a)}
+  cmRow(tb,cmN++,[hd,cmTd('今日星座運勢'+(ast&&ast.day?'（'+ast.day+'）':''),'h'),cmTd('整體運','h'),lk]);
+  if(ast&&ast.astro){
+    const sc=cmTd(String(ast.astro.summary||'').slice(0,160),'ast');sc.colSpan=3;cmRow(tb,cmN++,[cmTd('📝','cm'),sc]);
+    ast.astro.rows.forEach(r=>cmRow(tb,cmN++,[cmTd(String(r.e),'cm'),cmTd(String(r.n)+'　'+String(r.s||'')),cmTd(star(r.o|0),'cm'),cmTd('愛情 '+(r.l|0)+'　事業 '+(r.c|0)+'　財運 '+(r.w|0))]));
+  }else{
+    const sc=cmTd((ast&&ast.loading)?'正在取得今日星座運勢…':'今日星座運勢暫時抓不到（來源網站尚未更新或連線失敗），稍後按「重新整理」再試。','ast');sc.colSpan=3;cmRow(tb,cmN++,[cmTd(''),sc]);
+  }
+  cmRow(tb,cmN++,[cmTd('#','h'),cmTd('今日台灣熱門事件（標題）','h'),cmTd('媒體數','h'),cmTd('新聞連結','h')]);
   return tb;
 }
 function cmRow(tb,n,cells){
@@ -2009,19 +2046,21 @@ const cmTd=(txt,cls)=>{const d=document.createElement('td');if(cls)d.className=c
 async function cmLoad(){
   if(cmBusy)return;cmBusy=true;
   $('cnext').disabled=true;$('cinfo').textContent='讀取中…';
-  const tb=cmShell();cmRow(tb,2,[cmTd(''),cmTd('正在整理今日新聞，請稍候…'),cmTd(''),cmTd('')]);
-  let d=null;
+  const tb=cmShell({loading:1});cmRow(tb,cmN++,[cmTd(''),cmTd('正在整理今日新聞，請稍候…'),cmTd(''),cmTd('')]);
+  let d=null,ast=null;
+  const pa=fetch('/api/astro',{cache:'no-store'}).then(r=>r.json()).then(j=>{ast=j;hbarSet(j)}).catch(()=>{});
   try{const r=await fetch('/api/news',{cache:'no-store'});d=await r.json()}catch{d={ok:false,msg:'網路連線失敗'}}
+  await pa;
   cmBusy=false;$('cnext').disabled=false;
-  const tb2=cmShell();
-  if(!d||!d.ok){cmLoaded=false;$('cinfo').textContent='';cmRow(tb2,2,[cmTd(''),cmTd('抓取失敗：'+((d&&d.msg)||'未知錯誤')+'（可稍後按「重新整理」重試）'),cmTd(''),cmTd('')]);return}
+  const tb2=cmShell(ast);
+  if(!d||!d.ok){cmLoaded=false;$('cinfo').textContent='';cmRow(tb2,cmN++,[cmTd(''),cmTd('抓取失敗：'+((d&&d.msg)||'未知錯誤')+'（可稍後按「重新整理」重試）'),cmTd(''),cmTd('')]);return}
   cmLoaded=true;
   const tm=new Date(+d.at||Date.now());
   $('cinfo').textContent='共 '+d.list.length+' 則（依報導媒體數排序）　更新於 '+hm(tm.getTime());
   d.list.forEach((p,i)=>{
     const lk=cmTd(null,'cl');
     if(typeof p.link==='string'&&/^https:\/\//.test(p.link)){const a=document.createElement('a');a.href=p.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent='🔗 '+(p.src||'開啟新聞');lk.appendChild(a)}
-    cmRow(tb2,i+2,[cmTd(String(i+1),'cm'),cmTd(String(p.title)),cmTd(String(p.n|0),'cm'),lk]);
+    cmRow(tb2,cmN++,[cmTd(String(i+1),'cm'),cmTd(String(p.title)),cmTd(String(p.n|0),'cm'),lk]);
   });
   $('cgrid').scrollTop=0;
 }

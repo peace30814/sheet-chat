@@ -5,6 +5,7 @@ const page = fs.readFileSync(path.join(__dirname, 'index.html'));
 const server = http.createServer((req, res) => {
   if (req.url === '/healthz') return res.end('ok');
   if (req.url.startsWith('/api/news')) return newsApi(req, res);
+  if (req.url.startsWith('/api/astro')) return astroApi(req, res);
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(page);
 });
@@ -269,25 +270,87 @@ async function historyToday() {
       const ev = (j.events || []).filter(e => e && e.text && Number.isFinite(+e.year));
       if (!ev.length) continue;
       const good = ev.filter(e => e.text.length >= 8 && e.text.length <= 70), e = pick(good.length ? good : ev);
-      return '📜 歷史上的今天（' + n.m + '月' + n.d + '日）：' + (e.year < 0 ? '西元前' + (-e.year) : e.year) + ' 年，' + toTw(e.text).replace(/[。\s]+$/, '').slice(0, 110);
+      return '歷史上的今天（' + n.m + '月' + n.d + '日）：' + (e.year < 0 ? '西元前' + (-e.year) : e.year) + ' 年，' + toTw(e.text).replace(/[。\s]+$/, '').slice(0, 110);
     } catch (e) { /* 換下一個來源 */ }
   }
   return null;
 }
-let histDone = '', histTry = 0;
-setInterval(async () => {
-  const n = tpNow(); if (histDone === n.day || n.mins < 600 || n.mins >= 660) return;
-  if (histTry > 0 && Date.now() - histTry < 300000) return;                  // 失敗就 5 分鐘後再試
-  histTry = Date.now();
-  const t = await historyToday(); if (!t || histDone === n.day) return;
-  histDone = n.day; histTry = 0;
-  const m = JSON.stringify({ type: 'today', t });
-  for (const set of rooms.values()) for (const c of set) if (c.readyState === 1) c.send(m);
-}, 20000);
+/* ---------- 新聞頁頂端：今日星座運勢（聯合新聞網每日星座運勢，科技紫微網提供）＋歷史上的今天 ---------- */
+const SIGNS = [['牡羊座', '♈'], ['金牛座', '♉'], ['雙子座', '♊'], ['巨蟹座', '♋'], ['獅子座', '♌'], ['處女座', '♍'], ['天秤座', '♎'], ['天蠍座', '♏'], ['射手座', '♐'], ['摩羯座', '♑'], ['水瓶座', '♒'], ['雙魚座', '♓']];
+const UDN = process.env.UDN_BASE || 'https://udn.com';
+const htmlText = h => String(h).replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<\s*(br|\/p|\/div|\/h\d|\/li|\/section)[^>]*>/gi, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/[ \t\u3000]+/g, ' ');
+function parseAstro(text) {
+  const names = SIGNS.map(x => x[0] === '摩羯座' ? '[摩魔]羯座' : x[0]);
+  const rows = [];
+  let pos = 0;
+  const starts = [];
+  for (let i = 0; i < 12; i++) {
+    const m = new RegExp('(?:^|\\n)\\s*' + names[i] + '\\s*\\n').exec(text.slice(pos));
+    if (!m) return null;
+    starts.push(pos + m.index); pos += m.index + m[0].length - 1;
+  }
+  starts.push(text.length);
+  for (let i = 0; i < 12; i++) {
+    const seg = text.slice(starts[i], starts[i + 1]);
+    const st = k => { const m = new RegExp('【' + k + '運([★☆]+)】').exec(seg); return m ? (m[1].match(/★/g) || []).length : 0; };
+    const sh = /短評[：:]\s*([^\n]+)/.exec(seg), co = /吉時吉色[：:]\s*[^\n]*?([^\s\d:\-apm]+)\s*(?:\n|$)/.exec(seg);
+    const ov = st('整體');
+    if (!ov) return null;
+    rows.push({ n: SIGNS[i][0], e: SIGNS[i][1], o: ov, l: st('愛情'), c: st('事業'), w: st('財富'), s: toTw((sh ? sh[1] : '').trim()).slice(0, 40) });
+  }
+  return rows;
+}
+function astroSummary(rows) {
+  const avg = rows.reduce((a, r) => a + r.o, 0) / rows.length, mx = Math.max(...rows.map(r => r.o)), mn = Math.min(...rows.map(r => r.o));
+  const top = rows.filter(r => r.o === mx).map(r => r.n).slice(0, 4).join('、'), low = rows.filter(r => r.o === mn).map(r => r.n).slice(0, 4).join('、');
+  const tone = avg >= 3.6 ? '整體偏旺，適合推進重要的事' : avg >= 3.0 ? '整體平穩偏順，按部就班就會有成果' : avg >= 2.4 ? '整體起伏不大，凡事多確認、少衝動' : '整體偏保守，今天適合低調收斂、避開爭執';
+  return '今日短評：' + tone + '（12 星座平均 ' + avg.toFixed(1) + ' 顆星）。運勢最旺：' + top + (mx === mn ? '' : '；較需留意：' + low) + '。';
+}
+async function astroFetch(day) {
+  const get = async u => { const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; sheet-chat/1.0)', 'Accept-Language': 'zh-TW' }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); };
+  const ids = new Set();
+  for (const u of [UDN + '/api/more?page=0&id=subcate7268&channelId=2&cate_id=6649&type=subcate_articles', UDN + '/search/tagging/2/' + encodeURIComponent('每日星座運勢')]) {
+    try { for (const m of (await get(u)).replace(/\\+\//g, '/').matchAll(/\/news\/story\/7268\/(\d{5,9})/g)) ids.add(+m[1]); } catch (e) { /* 換下一個 */ }
+  }
+  for (const id of [...ids].sort((a, b) => b - a).slice(0, 8)) {
+    try {
+      const html = await get(UDN + '/news/story/7268/' + id);
+      const text = htmlText(html);
+      if (!/每日星座運勢/.test(text.slice(0, 3000) + (/<title>([^<]*)/.exec(html) || [])[1])) continue;
+      if (!new RegExp(day).test(text)) continue;
+      const rows = parseAstro(text.slice(text.indexOf(day)));
+      if (rows) return { rows, summary: astroSummary(rows), src: UDN + '/news/story/7268/' + id };
+    } catch (e) { /* 下一篇 */ }
+  }
+  return null;
+}
+const daily = { day: '', astro: null, hist: null, at: 0, busy: null };
+function dailyEnsure() {
+  const n = tpNow();
+  if (daily.day !== n.day) { daily.day = n.day; daily.astro = null; daily.hist = null; daily.at = 0; }
+  if (daily.astro && daily.hist) return Promise.resolve();
+  if (daily.busy) return daily.busy;
+  if (Date.now() - daily.at < 120000) return Promise.resolve();                 // 失敗後 2 分鐘內不重抓
+  daily.at = Date.now();
+  daily.busy = (async () => {
+    const day = daily.day;
+    const [a, h] = await Promise.all([daily.astro ? null : astroFetch(day).catch(() => null), daily.hist ? null : historyToday().catch(() => null)]);
+    if (daily.day === day) { if (a) daily.astro = a; if (h) daily.hist = h; }
+  })().finally(() => { daily.busy = null; });
+  return daily.busy;
+}
+setInterval(() => { dailyEnsure().catch(() => {}); }, 60000);
+setTimeout(() => dailyEnsure().catch(() => {}), 3000);
+async function astroApi(req, res) {
+  const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  await Promise.race([dailyEnsure(), new Promise(r => setTimeout(r, 25000))]).catch(() => {});
+  send(200, { day: daily.day, astro: daily.astro, hist: daily.hist });
+}
 
 /* ---------- 隨機掉蛋：每個房間不定時在畫面某處出現一顆蛋，先點到的人拿走 ---------- */
 const eggSt = new Map(); let nextEgg = 1;
-const eggDelay = () => process.env.EGG_FAST ? 2000 : (12 + Math.random() * 28) * 1000;
+const eggDelay = () => process.env.EGG_FAST ? 2000 : (15 + Math.random() * 33) * 1000;
 setInterval(() => {
   const now = Date.now();
   for (const [room, set] of rooms) {
@@ -661,20 +724,25 @@ wss.on('connection', (ws, req) => {
           else { const o = b.entries.find(x => x.id === w.id); if (!o) return; o.k = c.k; o.d = c.d; }
         } else return;
         bookSave(ws.bkey); bookPush(ws.bkey);
-      } else if (d.sl) {                       // 傳小紙條：只送給對方（不存伺服器）
-        const g = d.sl, mid = String(g.mid || '').slice(0, 40), hm = histFind(room, mid) || (mlog.get(room) || []).find(x => x.id === mid);
+      } else if (d.sl) {                       // 傳小紙條：只送給對方（不存伺服器）；g.to 是「回信」給來信者
+        const g = d.sl, er = t => ws.send(JSON.stringify({ type: 'slipErr', t }));
         const text = String(g.t || '').replace(/\r/g, '').trim().slice(0, 300);
-        const er = t => ws.send(JSON.stringify({ type: 'slipErr', t }));
-        if (!hm || !text) return;
+        if (!text) return;
+        let tid, tip = '', tn = '';
+        if (g.to) { tid = g.to | 0; }
+        else {
+          const mid = String(g.mid || '').slice(0, 40), hm = histFind(room, mid) || (mlog.get(room) || []).find(x => x.id === mid);
+          if (!hm) return; tid = hm.u; tip = hm.i || ''; tn = hm.n;
+        }
         if (ws.slAt && now - ws.slAt < 3000) return er('太快了，請稍等幾秒再傳下一張');
-        if (hm.u === ws.id) return er('不能傳紙條給自己');
-        let to = [...set].filter(c => c.readyState === 1 && c.id === hm.u);
-        if (!to.length && hm.i) to = [...set].filter(c => c.readyState === 1 && c !== ws && c.iph === hm.i);
+        if (tid === ws.id) return er('不能傳紙條給自己');
+        let to = [...set].filter(c => c.readyState === 1 && c.id === tid);
+        if (!to.length && tip) to = [...set].filter(c => c.readyState === 1 && c !== ws && c.iph === tip);
         if (!to.length) return er('對方目前不在房間裡，紙條送不出去');
         ws.slAt = now;
-        const m = JSON.stringify({ type: 'slip', from: ws.name, ci: ws.ci, t: text, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+        const m = JSON.stringify({ type: 'slip', from: ws.name, fu: ws.id, ci: ws.ci, t: text, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
         for (const c of to) c.send(m);
-        ws.send(JSON.stringify({ type: 'slipOk', to: hm.n }));
+        ws.send(JSON.stringify({ type: 'slipOk', to: tn || to[0].name }));
       } else if (d.eg) {                       // 蛋蛋：撿掉落的蛋、砸蛋
         const g = d.eg, now = Date.now();
         if (g.a === 'pick') {
