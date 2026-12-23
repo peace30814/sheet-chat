@@ -40,6 +40,7 @@ body{background:var(--bg);color:var(--text);font:13px/1.3 "Segoe UI","Microsoft 
 .fx{padding:0 10px;color:var(--mute);font-style:italic;font-family:serif}
 #inp{flex:1;border:0;outline:0;padding:6px 4px;background:transparent;color:var(--text);font:inherit;min-width:0}
 #grid{flex:1;overflow:auto;background:var(--cell)}
+#jump{display:none;position:fixed;z-index:60;left:50%;bottom:52px;transform:translateX(-50%);background:#217346;color:#fff;border:0;border-radius:16px;padding:6px 16px;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 table{border-collapse:collapse;table-layout:fixed;font-size:13px}
 th,td{border:1px solid var(--line);height:21px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:clip}
 thead th{position:sticky;top:0;background:var(--hdr);color:var(--mute);font-weight:400;z-index:2}
@@ -485,7 +486,7 @@ td.hasplat{position:relative;overflow:visible!important}
 <div class="ribbon" id="rb5" style="display:none;align-items:center;color:var(--text)"><button class="tb" id="cnext">🔄 重新整理</button><span id="cinfo"></span></div>
 <div class="fbar" id="fbar0" style="display:none"><div style="width:64px;text-align:center;border-right:1px solid var(--line);padding:5px 0;color:var(--text)">A1</div><div class="fx">fx</div><div style="flex:1;padding:6px 4px"></div></div>
 <div class="fbar" id="fbar"><div id="nb">A1</div><div class="fx">fx</div><span id="rpl"><span id="rplt"></span><button id="rplx" title="取消回覆">✕</button></span><input id="inp" placeholder="在此輸入內容，按 Enter 送出" autocomplete="off" disabled><span id="pend" style="display:none"><img id="pimg" alt=""><button id="pclr" title="移除照片">✕</button></span><button id="pic" title="插入圖片">📷</button><input type="file" id="file" accept="image/*" hidden></div>
-<div id="grid"><table id="t"></table></div>
+<div id="grid"><table id="t"></table></div><button id="jump">⬇ 回到最新訊息</button>
 <div id="dgrid"><div id="dfit"><div class="dw" id="dw"><div class="dc"></div><div id="dch"></div><div id="drh"></div><div id="dcv"><canvas id="cv" width="1600" height="924"></canvas></div></div></div></div>
 <div id="sgrid"><table id="sdt"></table></div>
 <div id="wkt"></div>
@@ -751,8 +752,16 @@ function render(keep){
 }
 function pushMsg(o){
   if(sheet!==1&&!o.me)$('tab1').classList.add('dot');
-  msgs.push(o);render();
+  msgs.push(o);
+  if(!o.me&&chatAway&&sheet===1){render(true);jumpN++;jumpShow()}else render();
 }
+let chatAway=false,jumpN=0;
+function chatDist(){const g=$('grid'),tb=$('t').tBodies[0],l=tb&&tb.children[msgs.length-1];if(!l)return -999;return l.offsetTop+l.offsetHeight-(g.scrollTop+g.clientHeight)}
+function jumpShow(){const b=$('jump');b.textContent='⬇ 回到最新訊息'+(jumpN?'（'+jumpN+' 則新訊息）':'');b.style.display='block'}
+function jumpHide(){chatAway=false;jumpN=0;$('jump').style.display='none'}
+$('grid').addEventListener('scroll',()=>{const g=$('grid');if(sheet!==1||!g.clientHeight)return;
+  chatAway=chatDist()>60;if(!chatAway)jumpHide();else if(jumpN)jumpShow()},{passive:true});
+$('jump').onclick=()=>{jumpHide();render()};
 const qOf=q=>q&&typeof q.t==='string'?{n:String(q.n||'').slice(0,20),t:q.t.slice(0,60)}:null;
 function addMsg(d,isMe){
   const t=typeof d.t==='string'?d.t.slice(0,500):'';
@@ -1127,6 +1136,7 @@ function fit(){
   $('dw').style.transform='scale('+f+')';
 }
 function showSheet(n){
+  if(n!==1)$('jump').style.display='none';
   sheet=n;if(n===callTo)$('callme').style.display='none';
   $('grid').style.display=n===1?'':'none';
   $('fbar').style.display=n===1?'':'none';
@@ -1143,7 +1153,7 @@ function showSheet(n){
   $('dgrid').style.display=n===2?'block':'none';
   $('sgrid').style.display=n===3?'block':'none';
   [1,2,3,4,5,6].forEach(k=>$('tab'+k).classList.toggle('on',n===k));
-  if(n===1){$('tab1').classList.remove('dot');render();if(!$('inp').disabled)$('inp').focus()}
+  if(n===1){$('tab1').classList.remove('dot');jumpHide();render();if(!$('inp').disabled)$('inp').focus()}
   else if(n===2)fit();
   tx({sel:n===3?sel:-1});
 }
