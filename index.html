@@ -558,12 +558,7 @@ let callTo=1;
 function callMe(txt,to){const c=$('callme');c.textContent=txt||'有人叫你，請回報';callTo=to||1;c.style.display='block';clearTimeout(callT);callT=setTimeout(()=>c.style.display='none',12000)}
 $('callme').onclick=()=>{$('callme').style.display='none';showSheet(callTo)};
 let baseTitle='Excel',unread=false,mentioned=false;
-let blinkT=0,blinkOn=true;
-function setTitle(){
-  const boss=typeof bossOn!=='undefined'&&bossOn,base=boss?'2026Q4 銷售彙總.xlsx - Excel':baseTitle,alert=unread||mentioned;
-  if(alert&&!blinkT)blinkT=setInterval(()=>{blinkOn=!blinkOn;setTitle()},900);
-  if(!alert&&blinkT){clearInterval(blinkT);blinkT=0;blinkOn=true}
-  document.title=(alert&&blinkOn?(mentioned?'🔴（！）':'🔴 '):alert?'⚪ ':'')+base}
+function setTitle(){const boss=typeof bossOn!=='undefined'&&bossOn;document.title=((unread||mentioned)?'🔴 ':'')+(boss?'2026Q4 銷售彙總.xlsx - Excel':baseTitle)}
 function clearUnread(){if(unread||mentioned){unread=false;mentioned=false;setTitle()}}
 addEventListener('focus',()=>{if(!document.hidden)clearUnread()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.hasFocus())clearUnread()});
@@ -993,6 +988,7 @@ function connect(){
       case 'gsync':gm=d;paintGm();break;
       case 'rk':rkApply(d);break;
       case 'bg':bgApply(d);break;
+      case 'ab':abApply(d);break;
       case 'bgerr':bgMsg=String(d.m||'').slice(0,40);paintBg();clearTimeout(bgMsgT);bgMsgT=setTimeout(()=>{bgMsg='';paintBg()},4000);break;
       case 'rkerr':rkMsg=String(d.m).slice(0,120);paintRk();break;
     }
@@ -1498,6 +1494,8 @@ function paintRk(){
   bgRn0=rkRn;paintBg();
 }
 let bgRn0=1;
+let ab={over:false,winner:'',secret:null,total:0,guesses:[]},abMsg='';
+function abApply(d){ab={over:!!d.over,winner:String(d.winner||'').slice(0,20),secret:d.over&&/^\d{4}$/.test(d.secret||'')?d.secret:null,total:d.total|0,guesses:(Array.isArray(d.guesses)?d.guesses:[]).map(x=>({n:String(x.n).slice(0,20),ci:x.ci|0,g:String(x.g).slice(0,4),a:x.a|0,b:x.b|0}))};if(rkRn>1||bgRn0>1)paintBg()}
 /* ---- 賓果 ---- */
 let bg=null,bgMsg='',bgMsgT=0;
 function bgCd(){const e=$('bgcd');if(!e||!bg||bg.st!=='play')return;const left=Math.max(0,bg.left-Math.floor((Date.now()-bg.leftAt)/1000));e.textContent='剩 '+left+' 秒'+(left<=5?'，時間到系統會代叫':'')}
@@ -1575,8 +1573,30 @@ function paintBg(){
     if(g.st==='lobby')c.textContent=me?'自己填：依序點自己卡上的空格，第一格放 1、第二格放 2……；點已填的格子可以取消，取消的數字會再輪到。':'';
     else c.textContent='叫號紀錄'+(last?'　上一個：'+last.n+'（'+cn_(last.u).n+(last.auto?'・系統代叫':'')+'）':'　尚未叫號')+(g.st==='play'&&!myT?'　（等 '+((g.players.find(p=>p.id===g.turn)||{}).n||'')+' 叫號）':'')}));
   if(g.calls.length)frag.appendChild(rkRows(r=>{const c=r.merge(1,25);c.className='rkh';c.style.whiteSpace='normal';c.textContent='已叫：'+g.calls.map(x=>x.n).join('、')}));
+  /* ---- 1A2B ---- */
+  frag.appendChild(rkRows(()=>{}));
+  frag.appendChild(rkRows(r=>{const l=r.merge(1,5);l.className='lab';l.textContent='1A2B 猜數字';const s=r.merge(6,20);s.className='rkh';
+    s.textContent=ab.over?(ab.winner?'🎉 '+ab.winner+' 猜中了！答案是 '+ab.secret:'本局結束，答案是 '+(ab.secret||'?')):'全房間一起猜同一組 4 個「不重複」數字　A＝數字和位置都對，B＝數字對但位置不對'}));
+  frag.appendChild(rkRows(r=>{const c=r.merge(1,25);c.className='rkh';
+    const on2=!!ws&&ws.readyState===1;
+    const inp=document.createElement('input');inp.id='abin';inp.type='text';inp.maxLength=4;inp.inputMode='numeric';inp.placeholder='輸入 4 個數字';inp.disabled=ab.over||!on2;inp.style.cssText='width:110px;font:inherit;font-size:13px;margin-right:6px';
+    const go=document.createElement('button');go.className='tb deal';go.textContent='猜';go.disabled=ab.over||!on2;
+    const fire=()=>{const v=inp.value.trim();if(!/^\d{4}$/.test(v)||new Set(v).size!==4){abMsg='請輸入 4 個不重複的數字，例如 0123';paintBg();return}abMsg='';tx({ab:{a:'guess',g:v}});inp.value=''};
+    go.onclick=fire;inp.onkeydown=e=>{if(e.key==='Enter')fire()};
+    c.appendChild(inp);c.appendChild(go);
+    const gu=document.createElement('button');gu.className='tb';gu.textContent='放棄看答案';gu.disabled=ab.over||!on2;gu.onclick=()=>{if(confirm('放棄這一局並公佈答案？（全房間都會看到）'))tx({ab:{a:'giveup'}})};c.appendChild(gu);
+    const nw=document.createElement('button');nw.className='tb';nw.textContent='新的一局';nw.disabled=!ab.over||!on2;nw.onclick=()=>tx({ab:{a:'new'}});c.appendChild(nw);
+    if(abMsg){const m=document.createElement('span');m.className='rkbad';m.textContent=abMsg;c.appendChild(m)}
+    c.appendChild(document.createTextNode('　已猜 '+ab.total+' 次'))}));
+  ab.guesses.slice().reverse().forEach((x,i)=>frag.appendChild(rkRows(r=>{const c=r.merge(1,25);c.className='rkh';
+    const nm=document.createElement('span');nm.style.color=col(x.ci);nm.style.fontWeight='700';nm.textContent=x.n;
+    c.appendChild(document.createTextNode('第 '+(ab.total-i)+' 次　'));c.appendChild(nm);
+    c.appendChild(document.createTextNode('　'+x.g+'　→　'+x.a+'A'+x.b+'B'+(x.a===4?'　🎉':'')));
+    if(x.a===4)c.style.fontWeight='700'})));
   for(let k=0;k<30;k++)frag.appendChild(rkRows(()=>{}));
+  const oi=$('abin'),ov=oi?oi.value:'',of=!!oi&&document.activeElement===oi;
   tb.textContent='';tb.appendChild(frag);
+  if(ov||of){const ni=$('abin');if(ni&&!ni.disabled){ni.value=ov;if(of)ni.focus()}}
 }
 $('bgb').addEventListener('click',e=>{
   if(!bg)return;

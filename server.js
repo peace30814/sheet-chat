@@ -65,6 +65,7 @@ const boards = new Map();   // 房間 -> 畫板 { list, n }
 const sudokus = new Map();  // 房間 -> 數獨
 const gms = new Map();      // 房間 -> 五子棋
 const rks = new Map();      // 房間 -> 拉密
+const abs = new Map();      // 房間 -> 1A2B
 const bgs = new Map();      // 房間 -> 賓果
 const todos = new Map();     // 房間 -> (使用者 id -> 便條紙 10 列)
 /* ---------- 百科全書：一本一個通關密語，跨房間共用，存檔 ---------- */
@@ -487,6 +488,9 @@ function rkRemove(g, id) {                     // 玩家離開（或斷線）
 }
 
 /* ---------- 賓果（2～4 人輪流叫號；玩家的卡互相隱藏，觀戰者看得到） ---------- */
+const newAb = () => ({ secret: shuf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4).join(''), guesses: [], over: false, winner: '' });
+const abView = g => ({ type: 'ab', over: g.over, winner: g.winner, secret: g.over ? g.secret : null, total: g.guesses.length, guesses: g.guesses.slice(-40) });
+const abBroadcast = room => { const g = abs.get(room), set = rooms.get(room); if (g && set) { const m = JSON.stringify(abView(g)); for (const c of set) if (c.readyState === 1) c.send(m); } };
 const newBg = () => ({ st: 'lobby', size: 5, players: [], cards: {}, calls: [], turn: 0, goal: 5, winners: [], reason: '' });
 const bgCard = N => shuf(Array.from({ length: N * N }, (_, i) => i + 1));
 const bgLinesOf = N => { const L = [], r = [...Array(N).keys()]; for (let i = 0; i < N; i++) { L.push(r.map(k => i * N + k)); L.push(r.map(k => k * N + i)); } L.push(r.map(k => k * N + k), r.map(k => k * N + (N - 1 - k))); return L; };
@@ -652,6 +656,8 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify(gmView(gms.get(room))));
   ws.send(JSON.stringify(rkView(rks.get(room), ws.id)));
   ws.send(JSON.stringify(bgView(bgs.get(room), ws.id)));
+  if (!abs.has(room)) abs.set(room, newAb());
+  ws.send(JSON.stringify(abView(abs.get(room))));
   ws.send(JSON.stringify(tdView(room)));
   const hv = histView(room);
   if (hv.length) ws.send(JSON.stringify({ type: 'hist', list: hv }));          // 進來前的最近 10 則訊息
@@ -667,7 +673,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.eg || d.sl || d.gm || d.rk || d.bg || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.eg || d.sl || d.gm || d.rk || d.bg || d.ab || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -943,6 +949,19 @@ wss.on('connection', (ws, req) => {
           g.over = true; g.reason = 'resign'; g.winner = ws.id === g.b ? 2 : 1;
           send(() => gmView(g));
         }
+      } else if (d.ab) {                       // 1A2B：全房間一起猜同一組數字
+        const g = abs.get(room), a = d.ab.a;
+        if (!g) return;
+        if (a === 'guess') {
+          const q = String(d.ab.g || '');
+          if (g.over || !/^\d{4}$/.test(q) || new Set(q).size !== 4) return;
+          let A = 0, B = 0;
+          for (let i = 0; i < 4; i++) { if (q[i] === g.secret[i]) A++; else if (g.secret.includes(q[i])) B++; }
+          g.guesses.push({ n: ws.name, ci: ws.ci, g: q, a: A, b: B });
+          if (A === 4) { g.over = true; g.winner = ws.name; } else if (g.guesses.length >= 300) { g.over = true; }
+          abBroadcast(room);
+        } else if (a === 'giveup') { if (!g.over) { g.over = true; abBroadcast(room); } }
+        else if (a === 'new') { if (g.over) { abs.set(room, newAb()); abBroadcast(room); } }
       } else if (d.bg) {                       // 賓果
         const g = bgs.get(room), a = d.bg.a, me = g.players.find(p => p.id === ws.id);
         if (a === 'join') {
@@ -1100,7 +1119,7 @@ wss.on('connection', (ws, req) => {
     const bg = bgs.get(room);
     if (bg && bgRemove(bg, ws.id)) bgAll();
     if (set.size) sendPeers(set);
-    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); bgs.delete(room); hists.delete(room); mlog.delete(room); eggSt.delete(room); tagSig.delete(room); ipIds.delete(room); todos.delete(room); }
+    else { rooms.delete(room); boards.delete(room); sudokus.delete(room); gms.delete(room); rks.delete(room); bgs.delete(room); abs.delete(room); hists.delete(room); mlog.delete(room); eggSt.delete(room); tagSig.delete(room); ipIds.delete(room); todos.delete(room); }
   });
 });
 
