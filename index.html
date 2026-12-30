@@ -154,6 +154,9 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 .fp small{position:absolute;left:0;right:0;bottom:1px;font-size:10px;line-height:12px;color:var(--text)}
 .fp .wt{position:absolute;left:2px;top:0;font-size:10px;line-height:14px}
 .flog div{font-size:12px;line-height:18px}
+.fgold{position:fixed;z-index:140;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--cell);color:var(--text);border:2px solid var(--text);padding:16px 28px;font-size:22px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:fgin .35s ease-out,fgout .5s 1.9s forwards;pointer-events:none}
+@keyframes fgin{from{transform:translate(-50%,-30%) scale(.6);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+@keyframes fgout{to{opacity:0;transform:translate(-50%,-70%)}}
 .fbag span{display:inline-block;margin-right:10px;cursor:pointer;padding:1px 4px;border:1px solid var(--line)}
 #pgrid{flex:1;overflow:auto;display:none;background-color:var(--cell);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 22px;padding:14px 18px;color:var(--text)}
 #pgrid .pbox,#pgrid .pcard{background:var(--cell);border:2px solid #333;padding:10px 14px;margin:0 14px 14px 0;display:inline-block;vertical-align:top}
@@ -1929,6 +1932,11 @@ let fm=null,fmN=null,fmErr='',fmSeed='b',fmOff=0,fmNeed=false,fmPass='',fmTry=''
 const fmNow=()=>Date.now()+fmOff;
 function fmEnter(){tx({fm:{a:'get'}});fmPaint()}
 function fmFmt(ms){const s=Math.ceil(ms/1000);if(s>=3600)return Math.floor(s/3600)+'時'+Math.floor(s%3600/60)+'分';if(s>=60)return Math.floor(s/60)+'分'+(s%60)+'秒';return s+'秒'}
+function fmGold(list){
+  const cnt={};list.forEach(k=>{if(fm&&fm.crops[k])cnt[k]=(cnt[k]||0)+1});
+  const txt=Object.entries(cnt).map(([k,n])=>fm.crops[k][0]+fm.crops[k][1]+(n>1?'×'+n+' 格':'')).join('、');
+  const e=document.createElement('div');e.className='fgold';e.textContent='✨ 金色作物！'+txt+'（賣價 ×3）';document.body.appendChild(e);setTimeout(()=>e.remove(),2400);
+}
 function fmMsg(d){
   if(d.type==='farm'){fm=d;fmOff=d.now-Date.now();fmNeed=false;fmErr='';fmAuto=false;if(fmTry){fmPass=fmTry;fmTry=''}}
   else if(d.type==='farmN'){fmN=d;fmOff=d.now-Date.now()}
@@ -1937,7 +1945,8 @@ function fmMsg(d){
     if(d.miss)fmPass='';
     if(d.peekGone)fmN=null;
     if(d.err){fmErr=d.err;fmTry='';fmAuto=false;if(!d.need)eggToast(d.err)}
-    if(d.ok)eggToast(d.ok)
+    if(d.ok)eggToast(d.ok);
+    if(Array.isArray(d.gold)&&d.gold.length)fmGold(d.gold)
   }
   fmPaint();
 }
@@ -2004,7 +2013,7 @@ function fmPaint(){
   const bag=document.createElement('div');bag.className='fbag';bag.appendChild(document.createTextNode('背包（點一下賣掉那一種）：'));
   const ks=Object.keys(fm.bag);
   if(!ks.length)bag.appendChild(document.createTextNode('空的'));
-  ks.forEach(k=>{const c=fm.crops[k[0]];const sp=document.createElement('span');sp.textContent=(k.length===2?'✨':'')+c[0]+'×'+fm.bag[k];sp.title='賣掉這一種（每顆 '+c[4]*(k.length===2?3:1)+' 蛋）；按住 Shift 點是送給目前正在看的鄰居';
+  ks.forEach(k=>{const c=fm.crops[k[0]];const sp=document.createElement('span');sp.textContent=(k.length===2?'✨':'')+c[0]+'×'+fm.bag[k]+(k.length===2?'（賣價×3）':'');if(k.length===2)sp.style.fontWeight='700';sp.title='賣掉這一種（每顆 '+c[4]*(k.length===2?3:1)+' 蛋）；按住 Shift 點是送給目前正在看的鄰居';
     sp.onclick=ev=>{if(ev.shiftKey&&fmN)tx({fm:{a:'gift',k:fmN.k,c:k}});else tx({fm:{a:'sell',c:k}})};bag.appendChild(sp)});
   mine.appendChild(bag);
   if(fmErr){const e=document.createElement('div');e.style.color='#d62828';e.textContent=fmErr;mine.appendChild(e)}
