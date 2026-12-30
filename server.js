@@ -349,6 +349,53 @@ async function astroApi(req, res) {
   send(200, { day: daily.day, astro: daily.astro, hist: daily.hist });
 }
 
+/* ---------- 內容農場（和雞園共用通關密語，資料存在同一筆雞園紀錄的 farm 欄位） ---------- */
+const CROPS = { a: { e: '🥬', n: '青菜', seed: 2, m: 15, sell: 1 }, b: { e: '🥕', n: '紅蘿蔔', seed: 3, m: 60, sell: 2 }, c: { e: '🍅', n: '番茄', seed: 4, m: 180, sell: 3 },
+  d: { e: '🌽', n: '玉米', seed: 5, m: 480, sell: 4 }, e: { e: '🍓', n: '草莓', seed: 6, m: 1440, sell: 6 }, f: { e: '🎃', n: '南瓜', seed: 10, m: 2880, sell: 12 } };
+const FARM_YIELD = 4, FARM_EXP = [20, 40, 80], FARM_MAX = 24, FARM_CAP = 60, FS = Number(process.env.FARM_SPEED || 1);
+const STEAL_AFTER = 30 * 60000 / FS, GOLD_P = 0.1, BUG_P = 0.02;
+const gms_ = c => CROPS[c].m * 60000 / FS;
+function farmOf(p) {
+  if (!p.farm) p.farm = { size: 6, plots: [], bag: {}, log: [], sold: { d: '', n: 0 }, stl: {}, ns: 0 };
+  const f = p.farm; while (f.plots.length < FARM_MAX) f.plots.push(null);
+  return f;
+}
+const flog = (f, t) => { f.log.unshift({ t, at: Date.now() }); f.log = f.log.slice(0, 10); };
+function farmPlotView(pl, now, day, f, forOther, myIph) {
+  if (!pl) return null;
+  const gm = gms_(pl.c), end = pl.bug || now, prog = Math.min(1, Math.max(0, (end - pl.at) / gm)), ripe = prog >= 1 && !pl.bug;
+  const left = ripe ? 0 : Math.max(0, pl.at + gm - end), sn = pl.sd === day ? pl.sn : 0;
+  const stealable = ripe && now >= pl.at + gm + STEAL_AFTER && sn < 2 && FARM_YIELD - (pl.ls || 0) > 0 && !f.ns && f.stl[myIph] !== day;
+  return { c: pl.c, p: Math.round(prog * 100), r: ripe ? 1 : 0, b: pl.bug ? 1 : 0, w: pl.wd === day ? 1 : 0, L: left, sl: stealable ? 1 : 0, y: FARM_YIELD - (pl.ls || 0) };
+}
+function farmView(ws, p) {
+  const f = farmOf(p), now = Date.now(), day = tpNow().day;
+  const room = ws.room, set = rooms.get(room) || [], nb = [], seen = new Set();
+  for (const c of set) {
+    if (c === ws || !c.pkey || c.pkey === ws.pkey || c.iph === ws.iph || seen.has(c.pkey) || c.readyState !== 1) continue;
+    const q = pets.get(c.pkey); if (!q) continue; seen.add(c.pkey);
+    const g = farmOf(q), pls = g.plots.slice(0, g.size).map(pl => farmPlotView(pl, now, day, g, true, ws.iph));
+    nb.push({ id: c.id, n: c.name, ci: c.ci, ripe: pls.filter(x => x && x.r).length, st: pls.filter(x => x && x.sl).length, ns: g.ns ? 1 : 0 });
+  }
+  const sold = f.sold.d === day ? f.sold.n : 0;
+  return JSON.stringify({ type: 'farm', size: f.size, plots: f.plots.slice(0, f.size).map(pl => farmPlotView(pl, now, day, f, false, '')), bag: f.bag, sold, cap: FARM_CAP,
+    exp: f.size < FARM_MAX ? FARM_EXP[(f.size / 6) - 1] : 0, ns: f.ns ? 1 : 0, log: f.log.map(x => [x.t, x.at]), nb, now, crops: Object.fromEntries(Object.entries(CROPS).map(([k, v]) => [k, [v.e, v.n, v.seed, v.m, v.sell]])), yld: FARM_YIELD });
+}
+function farmPush(pkey) { const p = pets.get(pkey); if (!p) return; for (const set of rooms.values()) for (const c of set) if (c.pkey === pkey && c.readyState === 1) c.send(farmView(c, p)); }
+function farmPeek(ws, c) {
+  const q = pets.get(c.pkey), g = farmOf(q), now = Date.now(), day = tpNow().day;
+  return JSON.stringify({ type: 'farmN', id: c.id, n: c.name, size: g.size, ns: g.ns ? 1 : 0, now, plots: g.plots.slice(0, g.size).map(pl => { const v = farmPlotView(pl, now, day, g, true, ws.iph); return v && { c: v.c, p: v.p, r: v.r, b: v.b, w: v.w, L: v.L, sl: v.sl }; }) });
+}
+setInterval(() => {                                                              // 蟲：長大中的作物偶爾長出 🐛，會停止生長
+  const done = new Set();
+  for (const set of rooms.values()) for (const c of set) if (c.pkey && !done.has(c.pkey)) {
+    done.add(c.pkey); const p = pets.get(c.pkey); if (!p || !p.farm) continue;
+    const f = farmOf(p), now = Date.now(); let ch = false;
+    for (let i = 0; i < f.size; i++) { const pl = f.plots[i]; if (pl && !pl.bug && now < pl.at + gms_(pl.c) && Math.random() < BUG_P) { pl.bug = now; ch = true; } }
+    if (ch) { petSave(c.pkey); farmPush(c.pkey); }
+  }
+}, 60000 / FS > 1000 ? 60000 / FS : 1000);
+
 /* ---------- 隨機掉蛋：每個房間不定時在畫面某處出現一顆蛋，先點到的人拿走 ---------- */
 const eggSt = new Map(); let nextEgg = 1;
 const eggDelay = () => process.env.EGG_FAST ? 2000 : (15 + Math.random() * 33) * 1000;
@@ -673,7 +720,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
 
     // 輕量即時訊息（塗鴉、輸入中、數獨選取/填數、表情反應）：1 秒最多 40 次
-    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.eg || d.sl || d.gm || d.rk || d.bg || d.ab || d.nt || d.ntd) {
+    if (d.st || d.ty !== undefined || d.sel !== undefined || d.sd || d.rx || d.td || d.bk || d.pt || d.eg || d.sl || d.gm || d.rk || d.bg || d.ab || d.fm || d.nt || d.ntd) {
       ws.dstamps = ws.dstamps.filter(s => now - s < 1000);
       if (ws.dstamps.length >= 40) return;
       ws.dstamps.push(now);
@@ -948,6 +995,96 @@ wss.on('connection', (ws, req) => {
           if (!g.active || g.over || (ws.id !== g.b && ws.id !== g.w)) return;
           g.over = true; g.reason = 'resign'; g.winner = ws.id === g.b ? 2 : 1;
           send(() => gmView(g));
+        }
+      } else if (d.fm) {                       // 內容農場
+        const w = d.fm, a = w.a, out = o => ws.send(JSON.stringify({ type: 'fm', ...o }));
+        const p = ws.pkey && pets.get(ws.pkey);
+        if (!p) return out({ err: '請先到「年度成長盤點」用通關密語開啟雞園（農場和雞園共用同一組通關密語）', need: 1 });
+        const f = farmOf(p), now = Date.now(), day = tpNow().day, save = () => { petSave(ws.pkey); farmPush(ws.pkey); };
+        const tgt = () => { const c = [...set].find(x => x.id === (w.k | 0) && x.pkey && x.pkey !== ws.pkey && x.iph !== ws.iph && x.readyState === 1); return c && pets.get(c.pkey) ? c : null; };
+        if (a === 'get') return ws.send(farmView(ws, p));
+        if (a === 'peek') { const c = tgt(); if (!c) return out({ err: '對方不在房間裡或沒有開啟農場', peekGone: 1 }); return ws.send(farmPeek(ws, c)); }
+        if (a === 'plant') {
+          const cr = CROPS[w.c]; if (!cr) return;
+          const idx = (w.i | 0) === -1 ? [...Array(f.size).keys()].filter(i => !f.plots[i]) : [w.i | 0];
+          let n = 0;
+          for (const i of idx) {
+            if (!(i >= 0 && i < f.size) || f.plots[i]) continue;
+            if (!walletAdd(ws.iph, ws.name, -cr.seed)) { if (!n) return out({ err: '蛋蛋不夠買種子（' + cr.n + ' ' + cr.seed + ' 顆）' }); break; }
+            f.plots[i] = { c: w.c, at: now, bug: 0, wd: '', sd: '', sn: 0, ls: 0 }; n++;
+          }
+          if (n) { flog(f, '你種下了 ' + n + ' 格' + cr.e); save(); } return;
+        }
+        if (a === 'water') {
+          const pl = f.plots[w.i | 0]; if (!pl || (w.i | 0) >= f.size) return;
+          if (pl.wd === day) return out({ err: '這格今天澆過水了' });
+          if (now >= pl.at + gms_(pl.c)) return out({ err: '已經成熟了，不用澆水' });
+          pl.at -= gms_(pl.c) * 0.1; pl.wd = day; return save();
+        }
+        if (a === 'bug') {
+          const pl = f.plots[w.i | 0]; if (!pl || !pl.bug) return;
+          pl.at += now - pl.bug; pl.bug = 0; return save();
+        }
+        if (a === 'harvest') {
+          let n = 0, g = 0;
+          for (let i = 0; i < f.size; i++) {
+            const pl = f.plots[i]; if (!pl || pl.bug || now < pl.at + gms_(pl.c)) continue;
+            const y = FARM_YIELD - (pl.ls || 0), gold = Math.random() < GOLD_P, k = pl.c + (gold ? 'g' : '');
+            if (y > 0) f.bag[k] = (f.bag[k] || 0) + y; n++; if (gold) g++; f.plots[i] = null;
+          }
+          if (!n) return out({ err: '目前沒有成熟的作物' });
+          f.stats = f.stats || {}; f.stats.h = (f.stats.h | 0) + n;
+          flog(f, '你收成了 ' + n + ' 格作物' + (g ? '，其中 ' + g + ' 格是 ✨金色作物' : '')); return save();
+        }
+        if (a === 'sell') {
+          const keys = w.c ? [String(w.c)] : Object.keys(f.bag);
+          if (f.sold.d !== day) f.sold = { d: day, n: 0 };
+          let total = 0, left = false;
+          for (const k of keys) {
+            const cr = CROPS[k.slice(0, 1)]; if (!cr || !(k.length === 1 || k === k.slice(0, 1) + 'g') || !f.bag[k]) continue;
+            const unit = cr.sell * (k.length === 2 ? 3 : 1);
+            while (f.bag[k] > 0 && f.sold.n + total + unit <= FARM_CAP) { f.bag[k]--; total += unit; }
+            if (f.bag[k] > 0) left = true; if (!f.bag[k]) delete f.bag[k];
+          }
+          if (!total) return out({ err: left ? '今天的賣出額度用完了（每天最多賺 ' + FARM_CAP + ' 顆蛋），明天再賣' : '背包是空的' });
+          f.sold.n += total; walletAdd(ws.iph, ws.name, total); flog(f, '你賣出作物，賺了 ' + total + ' 顆蛋');
+          if (left) out({ err: '賣出額度到上限（每天 ' + FARM_CAP + ' 顆），剩下的留著明天賣' }); return save();
+        }
+        if (a === 'expand') {
+          if (f.size >= FARM_MAX) return; const pr = FARM_EXP[f.size / 6 - 1];
+          if (!walletAdd(ws.iph, ws.name, -pr)) return out({ err: '蛋蛋不夠（擴地 ' + pr + ' 顆）' });
+          f.size += 6; flog(f, '你擴建了農田，現在有 ' + f.size + ' 格'); return save();
+        }
+        if (a === 'ns') { f.ns = f.ns ? 0 : 1; flog(f, f.ns ? '你關閉了「被偷」，鄰居不能偷菜' : '你開啟了「被偷」'); return save(); }
+        if (a === 'steal') {
+          const c = tgt(); if (!c) return out({ err: '對方不在房間裡', peekGone: 1 });
+          const q = pets.get(c.pkey), g = farmOf(q), i = w.i | 0, pl = g.plots[i];
+          if (!(i >= 0 && i < g.size) || !pl) return;
+          const v = farmPlotView(pl, now, day, g, true, ws.iph);
+          if (g.ns) return out({ err: '對方關閉了被偷' });
+          if (g.stl[ws.iph] === day) return out({ err: '今天已經偷過這位鄰居了' });
+          if (!v.sl) return out({ err: v.r ? '還要再等一下，要成熟 30 分鐘以上才能偷' : '還沒成熟' });
+          if (pl.sd !== day) { pl.sd = day; pl.sn = 0; }
+          pl.sn++; pl.ls = (pl.ls || 0) + 1; g.stl = Object.fromEntries(Object.entries(g.stl).filter(([, d]) => d === day)); g.stl[ws.iph] = day;
+          f.bag[pl.c] = (f.bag[pl.c] || 0) + 1; flog(f, '你偷了 ' + c.name + ' 的一顆' + CROPS[pl.c].e);
+          flog(g, ws.name + ' 偷了你一顆' + CROPS[pl.c].e); petSave(ws.pkey); petSave(c.pkey);
+          for (const x of set) if (x.pkey === c.pkey && x.readyState === 1) x.send(JSON.stringify({ type: 'fmev', t: ws.name + ' 偷了你一顆' + CROPS[pl.c].e }));
+          farmPush(ws.pkey); farmPush(c.pkey); return ws.send(farmPeek(ws, c));
+        }
+        if (a === 'waterN') {
+          const c = tgt(); if (!c) return out({ err: '對方不在房間裡', peekGone: 1 });
+          const q = pets.get(c.pkey), g = farmOf(q), pl = g.plots[w.i | 0];
+          if (!pl || (w.i | 0) >= g.size || pl.wd === day || now >= pl.at + gms_(pl.c)) return out({ err: '這格現在不需要澆水' });
+          pl.at -= gms_(pl.c) * 0.1; pl.wd = day; flog(g, ws.name + ' 幫你澆了水'); flog(f, '你幫 ' + c.name + ' 澆了水');
+          petSave(c.pkey); petSave(ws.pkey); farmPush(ws.pkey); farmPush(c.pkey); return ws.send(farmPeek(ws, c));
+        }
+        if (a === 'gift') {
+          const c = tgt(); if (!c) return out({ err: '對方不在房間裡', peekGone: 1 });
+          const k = String(w.c || ''); if (!CROPS[k.slice(0, 1)] || !(k.length === 1 || k.length === 2 && k[1] === 'g') || !(f.bag[k] > 0)) return;
+          const g = farmOf(pets.get(c.pkey)); f.bag[k]--; if (!f.bag[k]) delete f.bag[k]; g.bag[k] = (g.bag[k] || 0) + 1;
+          flog(f, '你送了 ' + c.name + ' 一顆' + CROPS[k[0]].e); flog(g, ws.name + ' 送了你一顆' + CROPS[k[0]].e);
+          petSave(ws.pkey); petSave(c.pkey); farmPush(ws.pkey); farmPush(c.pkey);
+          return out({ ok: '已送出 ' + CROPS[k[0]].e });
         }
       } else if (d.ab) {                       // 1A2B：全房間一起猜同一組數字
         const g = abs.get(room), a = d.ab.a;

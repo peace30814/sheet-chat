@@ -140,6 +140,24 @@ td.sysc{background:rgba(255,150,170,.28)!important;box-shadow:inset 0 0 0 2px #e
 #np textarea{display:block;width:230px;height:70px;font:inherit;border:1px solid #aaa;margin:4px 0;resize:none;background:#fff;color:#222}
 #np button{font:inherit;font-size:12px;margin-right:4px;cursor:pointer}
 .sheets{overflow-x:auto;white-space:nowrap}
+
+#fgrid{flex:1;overflow:auto;display:none;background-color:var(--cell);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 22px;padding:14px 18px;color:var(--text)}
+#fgrid .fbox{background:var(--cell);border:2px solid #333;padding:10px 14px;margin:0 14px 14px 0;display:inline-block;vertical-align:top}
+#fgrid button{font:inherit;cursor:pointer;border:1px solid #888;background:var(--ribbon);color:var(--text);padding:3px 10px;margin:2px 4px 2px 0}
+#fgrid button:disabled{opacity:.45;cursor:default}
+#fgrid button:not(:disabled):hover{background:#dff0e5}
+#fgrid button.on{background:#cfe8d5;border-color:#217346;font-weight:700}
+#fgrid input{font:inherit;padding:3px 5px;border:1px solid #888;background:var(--cell);color:var(--text);width:180px}
+.fplots{display:grid;grid-template-columns:repeat(6,64px);gap:4px;margin:6px 0}
+.fp{position:relative;width:64px;height:64px;border:1px solid #8b6b3d;background:#c9a46c;border-radius:4px;text-align:center;font-size:30px;line-height:50px;user-select:none;cursor:pointer}
+.fp.empty{background:#b88f55}.fp.ripe{background:#e9d36a;border-color:#b58b00;box-shadow:0 0 6px #e0b100}
+.fp small{position:absolute;left:0;right:0;bottom:1px;font-size:10px;line-height:12px;color:#3b2a10}
+.fp .bg{position:absolute;right:1px;top:-2px;font-size:16px;line-height:18px}
+.fp .wt{position:absolute;left:2px;top:-2px;font-size:12px;line-height:16px}
+.fp .gd{position:absolute;left:2px;top:0;font-size:12px}
+.fp.lock{opacity:.35;cursor:default}
+.flog div{font-size:12px;line-height:18px}
+.fbag span{display:inline-block;margin-right:10px;cursor:pointer;padding:1px 4px;border:1px dashed #aaa}
 #pgrid{flex:1;overflow:auto;display:none;background-color:var(--cell);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 22px;padding:14px 18px;color:var(--text)}
 #pgrid .pbox,#pgrid .pcard{background:var(--cell);border:2px solid #333;padding:10px 14px;margin:0 14px 14px 0;display:inline-block;vertical-align:top}
 #pgrid input{font:inherit;display:block;margin:6px 0;width:200px;padding:3px 5px;border:1px solid #888;background:var(--cell);color:var(--text)}
@@ -498,6 +516,8 @@ td.hasplat{position:relative;overflow:visible!important}
 <div id="dropz">放開滑鼠，圖片就會直接傳送</div><div id="atm"></div><div id="callme">有人叫你，請回報</div>
 <div id="tgrid"><div id="tboard"></div></div>
 <div id="cgrid"><div id="hbar">📜 歷史上的今天：讀取中…</div><table id="ct"></table></div>
+<div class="ribbon" id="rb7" style="display:none;align-items:center;color:var(--text)"><span>內容農場：花蛋買種子、等它長大、收成再賣蛋。鄰居的菜成熟超過 30 分鐘，可以偷 1 顆；也可以幫鄰居澆水、送菜。和雞園共用同一組通關密語。</span></div>
+<div id="fgrid"></div>
 <div id="pgrid">
 <div id="pgate"><div class="pbox"><b>找回你們的雞園</b><input id="ppo" maxlength="40" placeholder="通關密語"><button class="pb" id="ppob">開啟</button></div><div class="pbox"><b>開一個新雞園（從一顆蛋開始）</b><input id="ppn" maxlength="12" placeholder="小雞的名字"><input id="ppc" maxlength="40" placeholder="設定通關密語（至少 4 個字）"><button class="pb" id="ppcb">開始孵蛋</button><div style="font-size:12px;color:var(--mute);max-width:220px;background:var(--cell)">密語是這個雞園的鑰匙，之後在任何房間輸入它就能叫回來，知道密語的人都能照顧牠們。</div></div><div id="pperr"></div></div>
 <div id="pmain" style="display:none">
@@ -509,7 +529,7 @@ td.hasplat{position:relative;overflow:visible!important}
 <hr><b>大家的蛋蛋</b><div id="wlist"></div><hr><b>合資買新蛋</b><div id="ppool"></div><hr><b>擴建雞園</b><div id="pexp"></div><hr><b>神秘盲盒蛋</b><div id="pmys"></div></div></div>
 <div><div class="pcard" style="min-width:250px"><b>照顧紀錄</b><div id="plog"></div></div><div class="pcard" style="min-width:200px"><b>今日照顧排行（17:30 結算）</b><div id="ptoday"></div></div><div class="pcard" style="min-width:200px"><b>累計照顧排行</b><div id="ptop"></div></div></div>
 </div></div>
-<div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span id="tab6">年度成長盤點</span><span>+</span><div id="almn"></div></div>
+<div class="sheets"><span class="on" id="tab1">工作事項回報</span><span id="tab2">行銷素材參考</span><span id="tab3">採購數量登記</span><span id="tab4">待辦事項</span><span id="tab5">競品資料分析</span><span id="tab6">年度成長盤點</span><span id="tab7">內容農場</span><span>+</span><div id="almn"></div></div>
 <div class="status"><span id="st">就緒</span><span id="who"></span></div>
 
 <div id="vw"><img id="vimg" alt=""><div id="vnote"></div><div class="row"><button id="vdel">已看完，刪除照片</button><button id="vclose">關閉</button></div></div>
@@ -956,6 +976,8 @@ function connect(){
       case 'tdsync':tdSync(d.list);break;
       case 'bk':bkMsg(d);break;
       case 'pt':ptMsg(d);break;
+      case 'farm':case 'farmN':case 'fm':fmMsg(d);break;
+      case 'fmev':eggToast('🥬 '+String(d.t).slice(0,40));break;
       case 'tags':{tagMap.clear();for(const [id,c,l] of (d.list||[]))tagMap.set(id,[c,String(l||'').slice(0,8)]);render(true);break}
       case 'sold':eggToast('💰 '+d.by+' 賣掉了「'+d.hen+'」（'+d.form+'）換得 '+d.price+' 顆蛋，'+d.n+' 人平分');break;
       case 'wl':if(pt){pt.wl=(d.list||[]).map(x=>[String(x[0]).slice(0,20),x[1]|0]);wlPaint()}break;
@@ -1146,9 +1168,11 @@ function showSheet(n){
   $('cgrid').style.display=n===5?'block':'none';
   $('rb6').style.display=n===6?'flex':'none';
   $('pgrid').style.display=n===6?'block':'none';
+  $('rb7').style.display=n===7?'flex':'none';
+  $('fgrid').style.display=n===7?'block':'none';
   $('dgrid').style.display=n===2?'block':'none';
   $('sgrid').style.display=n===3?'block':'none';
-  [1,2,3,4,5,6].forEach(k=>$('tab'+k).classList.toggle('on',n===k));
+  [1,2,3,4,5,6,7].forEach(k=>$('tab'+k).classList.toggle('on',n===k));
   if(n===1){$('tab1').classList.remove('dot');jumpHide();render();if(!$('inp').disabled)$('inp').focus()}
   else if(n===2)fit();
   tx({sel:n===3?sel:-1});
@@ -1159,6 +1183,7 @@ $('tab3').onclick=()=>showSheet(3);
 $('tab4').onclick=()=>{showSheet(4);paintTd()};
 $('tab5').onclick=()=>{showSheet(5);if(!cmLoaded)cmLoad()};
 $('tab6').onclick=()=>{showSheet(6);ptEnter()};
+$('tab7').onclick=()=>{showSheet(7);fmEnter()};
 let rzT=0;
 addEventListener('resize',()=>{
   if(sheet===2)fit();
@@ -1901,6 +1926,106 @@ function ptMsg(d){
   $('pperr').textContent='';
   ptPaint();
 }
+
+/* ---- 內容農場 ---- */
+let fm=null,fmN=null,fmErr='',fmSeed='b',fmOff=0,fmNeed=false;
+const fmNow=()=>Date.now()+fmOff;
+function fmEnter(){if(!pt)ptEnter();tx({fm:{a:'get'}});fmPaint()}
+function fmFmt(ms){const s=Math.ceil(ms/1000);if(s>=3600)return Math.floor(s/3600)+'時'+Math.floor(s%3600/60)+'分';if(s>=60)return Math.floor(s/60)+'分'+(s%60)+'秒';return s+'秒'}
+function fmMsg(d){
+  if(d.type==='farm'){fm=d;fmOff=d.now-Date.now();fmNeed=false;fmErr=''}
+  else if(d.type==='farmN'){fmN=d;fmOff=d.now-Date.now()}
+  else if(d.type==='fm'){
+    if(d.need){fmNeed=true;fm=null}
+    if(d.peekGone){fmN=null}
+    if(d.err){fmErr=d.err;if(d.need!==1)eggToast(d.err)}
+    if(d.ok)eggToast(d.ok)
+  }
+  fmPaint();
+}
+const fmB=(txt,fn,dis,cls)=>{const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.disabled=!!dis;b.onclick=fn;return b};
+function fmPlot(pl,i,other){
+  const el=document.createElement('div'),now=fmNow();el.className='fp';
+  const sz=other?fmN.size:fm.size;
+  if(!pl){el.classList.add('empty');el.textContent='🟫';if(!other){el.title='點一下種下「'+fm.crops[fmSeed][1]+'」（'+fm.crops[fmSeed][2]+' 顆蛋）';el.onclick=()=>tx({fm:{a:'plant',i,c:fmSeed}})}else el.style.opacity=.6;return el}
+  const cr=fm.crops[pl.c];
+  el.textContent=pl.r?cr[0]:pl.b?'🐛':pl.p<34?'🌱':'🌿';
+  const sm=document.createElement('small');
+  if(pl.r){el.classList.add('ripe');sm.textContent=other?(pl.sl?'可偷！':'成熟'):'可收成'}
+  else if(pl.b)sm.textContent='有蟲！';
+  else sm.textContent=fmFmt(Math.max(0,pl.L-(fmNow()-(other?fmN:fm).now)));
+  el.appendChild(sm);
+  if(pl.w){const w=document.createElement('span');w.className='wt';w.textContent='💧';el.appendChild(w)}
+  if(!other){
+    if(pl.b){const b=document.createElement('span');b.className='bg';b.textContent='🐛';el.title='有蟲！點一下抓掉，作物才會繼續長';el.onclick=()=>tx({fm:{a:'bug',i}})}
+    else if(pl.r){el.title='成熟了（剩 '+pl.y+' 顆）。按上方「全部收成」';el.onclick=()=>tx({fm:{a:'harvest'}})}
+    else{el.title=cr[1]+'　點一下澆水（成熟時間縮短 10%，每天一次）';el.onclick=()=>tx({fm:{a:'water',i}})}
+  }else{
+    if(pl.sl){el.title='偷走 1 顆'+cr[0];el.onclick=()=>tx({fm:{a:'steal',k:fmN.id,i}})}
+    else if(!pl.r&&!pl.b&&!pl.w){el.title='幫他澆水';el.onclick=()=>tx({fm:{a:'waterN',k:fmN.id,i}})}
+    else if(pl.r){el.title='成熟了，但現在還不能偷';el.onclick=()=>eggToast('現在還不能偷：今天已偷過這位鄰居，或成熟不到 30 分鐘')}
+  }
+  return el;
+}
+function fmPaint(){
+  const g=$('fgrid');if(!g)return;
+  const act=document.activeElement,keep=act&&act.id==='fmpass'?act.value:null;
+  g.textContent='';
+  if(!fm){
+    const b=document.createElement('div');b.className='fbox';
+    const t=document.createElement('b');t.textContent='🌾 內容農場';b.appendChild(t);b.appendChild(document.createElement('br'));
+    b.appendChild(document.createTextNode(fmNeed?'農場和雞園共用同一組通關密語，請先輸入：':'讀取中…（需要先開啟雞園，農場和雞園共用同一組通關密語）'));
+    const inp=document.createElement('input');inp.id='fmpass';inp.maxLength=40;inp.placeholder='通關密語';inp.value=keep||ptPass||'';b.appendChild(document.createElement('br'));b.appendChild(inp);
+    const go=fmB('開啟',()=>{const p=inp.value.trim();if(p.length<4){fmErr='通關密語至少 4 個字';fmPaint();return}ptTry=p;ptAuto=false;tx({pt:{a:'open',pass:p}});setTimeout(()=>tx({fm:{a:'get'}}),400)});b.appendChild(go);
+    if(fmErr){const e=document.createElement('div');e.style.color='#d62828';e.textContent=fmErr;b.appendChild(e)}
+    g.appendChild(b);return;
+  }
+  const mine=document.createElement('div');mine.className='fbox';
+  const hd=document.createElement('div');hd.innerHTML='';const bt=document.createElement('b');bt.textContent='🌾 我的農場';hd.appendChild(bt);
+  hd.appendChild(document.createTextNode('　🥚 '+wallet+'　　今天已賣出 '+fm.sold+'/'+fm.cap+' 顆蛋的額度'));mine.appendChild(hd);
+  const pl=document.createElement('div');pl.className='fplots';
+  fm.plots.forEach((p,i)=>pl.appendChild(fmPlot(p,i,false)));mine.appendChild(pl);
+  const sd=document.createElement('div');sd.appendChild(document.createTextNode('種子：'));
+  Object.entries(fm.crops).forEach(([k,c])=>sd.appendChild(fmB(c[0]+c[2],()=>{fmSeed=k;fmPaint()},false,k===fmSeed?'on':'')).title=c[1]+'：'+c[2]+' 顆蛋，'+fmFmt(c[3]*60000)+'成熟，每格收 '+fm.yld+' 顆，每顆賣 '+c[4]+' 顆蛋');
+  mine.appendChild(sd);
+  const sel=fm.crops[fmSeed];
+  const ac=document.createElement('div');
+  ac.appendChild(fmB('種滿空地（'+sel[0]+'）',()=>tx({fm:{a:'plant',i:-1,c:fmSeed}})));
+  ac.appendChild(fmB('🧺 全部收成',()=>tx({fm:{a:'harvest'}})));
+  ac.appendChild(fmB('💰 賣掉全部',()=>tx({fm:{a:'sell'}}),!Object.keys(fm.bag).length));
+  ac.appendChild(fmB(fm.exp?'擴地 +6 格（'+fm.exp+' 蛋）':'農田已達上限',()=>tx({fm:{a:'expand'}}),!fm.exp));
+  ac.appendChild(fmB(fm.ns?'🔒 目前：不能被偷（點我開放）':'🔓 目前：鄰居可以偷（點我關閉）',()=>tx({fm:{a:'ns'}})));
+  mine.appendChild(ac);
+  const bag=document.createElement('div');bag.className='fbag';bag.appendChild(document.createTextNode('🎒 背包（點一下賣掉那一種）：'));
+  const ks=Object.keys(fm.bag);
+  if(!ks.length)bag.appendChild(document.createTextNode('空的'));
+  ks.forEach(k=>{const c=fm.crops[k[0]];const sp=document.createElement('span');sp.textContent=(k.length===2?'✨':'')+c[0]+'×'+fm.bag[k];sp.title='賣掉這一種（每顆 '+c[4]*(k.length===2?3:1)+' 蛋）；按住 Shift 點是送給目前正在看的鄰居';
+    sp.onclick=ev=>{if(ev.shiftKey&&fmN)tx({fm:{a:'gift',k:fmN.id,c:k}});else tx({fm:{a:'sell',c:k}})};bag.appendChild(sp)});
+  mine.appendChild(bag);
+  if(fmErr){const e=document.createElement('div');e.style.color='#d62828';e.textContent=fmErr;mine.appendChild(e)}
+  g.appendChild(mine);
+  /* 鄰居 */
+  const nb=document.createElement('div');nb.className='fbox';nb.style.minWidth='300px';
+  const nt=document.createElement('b');nt.textContent='👥 房間裡的鄰居';nb.appendChild(nt);nb.appendChild(document.createElement('br'));
+  if(!fm.nb.length)nb.appendChild(document.createTextNode('目前沒有其他人開著農場（要對方也開了通關密語才看得到）'));
+  fm.nb.forEach(n=>{const lab=n.n+(n.st?'（'+n.st+' 格可偷）':n.ripe?'（成熟了）':'')+(n.ns?' 🔒':'');
+    const b=fmB(lab,()=>{tx({fm:{a:'peek',k:n.id}})},false,fmN&&fmN.id===n.id?'on':'');nb.appendChild(b)});
+  if(fmN){
+    const t=document.createElement('div');t.style.marginTop='8px';t.innerHTML='';const bb=document.createElement('b');bb.textContent='🌾 '+fmN.n+' 的農場'+(fmN.ns?'（已關閉被偷）':'');t.appendChild(bb);
+    t.appendChild(fmB('✕ 關閉',()=>{fmN=null;fmPaint()}));nb.appendChild(t);
+    const p2=document.createElement('div');p2.className='fplots';fmN.plots.forEach((p,i)=>p2.appendChild(fmPlot(p,i,true)));nb.appendChild(p2);
+    nb.appendChild(document.createTextNode('點成熟超過 30 分鐘的格子偷 1 顆；點成長中的格子幫他澆水。按住 Shift 點背包裡的作物可以送給他。'));
+  }
+  g.appendChild(nb);
+  const lg=document.createElement('div');lg.className='fbox flog';lg.style.minWidth='260px';const lt=document.createElement('b');lt.textContent='📜 動態';lg.appendChild(lt);
+  if(!fm.log.length)lg.appendChild(document.createTextNode('　還沒有動態'));
+  fm.log.forEach(([t,at])=>{const d=document.createElement('div');d.textContent=new Date(at).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit'})+'　'+t;lg.appendChild(d)});
+  g.appendChild(lg);
+  if(keep!==null){const i2=$('fmpass');if(i2){i2.value=keep;i2.focus()}}
+}
+setInterval(()=>{if(sheet!==7)return;if(fm){fmPaint();if((++fmTick)%30===0){tx({fm:{a:'get'}});if(fmN)tx({fm:{a:'peek',k:fmN.id}})}}else if(pt&&(++fmTick)%3===0)tx({fm:{a:'get'}})},1000);
+let fmTick=0;
+
 function ptEnter(){
   if(pt){tx({pt:{a:'get'}});return}
   if(ptPass&&ws&&ws.readyState===1){ptAuto=true;ptTry=ptPass;tx({pt:{a:'open',pass:ptPass}})}
