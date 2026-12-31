@@ -183,7 +183,7 @@ const PET_ACT = {
 };
 const EGG_PRICE = 8, EXPAND_PRICE = 50, MYS_PRICE = 100, DECO_PRICE = 5, BG_PRICE = 50, TAG_PRICE = 10, TAG_MS = 24 * 3600000, MAX_HENS = 4, BIG_HENS = 8;                                              // 合資買一顆新蛋要幾顆蛋；一個雞園最多幾隻
 const HEN_NAMES = ['小黃', '小黑', '咕咕', '布丁', '小米', '豆豆', '芝麻', '阿福', '嘎嘎', '蛋捲', '麻糬', '花生'];
-const SP_NAME = { y: '黃羽雞', b: '黑羽雞', l: '獅頭雞', g: '綠殼蛋雞', p: '貴妃雞' };
+const SP_NAME = { y: '黃羽雞', b: '黑羽雞', l: '獅頭雞', g: '綠殼蛋雞', p: '貴妃雞', d: '鬥雞', f: '梵天雞', c: '雞車', n: '無毛雞' };
 const SELL = [4, 10, 20, 40], formOf = g => g < 20 ? 0 : g < 60 ? 1 : g < 150 ? 2 : 3, FORM_NAME = ['雛雞', '小雞', '大雞', '成雞'];
 const DECO = ['hat', 'bow', 'glasses', 'beard', 'neck'];
 const fairSp = (hens, opts) => {                      // 平均一點：優先抽這個雞園裡目前最少的品種
@@ -191,7 +191,7 @@ const fairSp = (hens, opts) => {                      // 平均一點：優先�
   return pick(opts.filter(o => cnt(o) === m));
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const newHen = (id, name, now, mys) => ({ id, name, sp: null, es: mys ? 3 : pick([0, 1, 2]), my: mys ? 1 : 0, dc: {}, stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now });
+const newHen = (id, name, now, mys) => ({ id, name, sp: null, es: mys ? pick([3, 6]) : pick([0, 1, 2, 4, 5]), my: mys ? 1 : 0, dc: {}, stage: 'egg', warmth: 10, food: 0, joy: 0, clean: 0, energy: 0, growth: 0, born: now });
 function gardenUp(p) {                                                           // 舊版（單隻）資料升級成雞園
   if (p.hens) return p;
   p.hens = [{ id: 1, name: p.name, sp: p.stage === 'egg' ? null : 'y', es: 0, stage: p.stage, warmth: p.warmth || 0, food: p.food || 0, joy: p.joy || 0, clean: p.clean || 0, energy: p.energy || 0, growth: p.growth || 0, born: p.born || Date.now() }];
@@ -976,7 +976,7 @@ wss.on('connection', (ws, req) => {
         const tl = p.tally[ws.iph] || { n: ws.name, c: 0, t: now }; tl.n = ws.name; tl.c++; tl.t = now; p.tally[ws.iph] = tl;
         p.log.unshift({ n: ws.name, a: A.label, t: now });
         for (const h of p.hens) if (h.stage === 'egg' && h.warmth >= 100) {
-          h.stage = 'chick'; h.sp = fairSp(p.hens, h.my ? ['g', 'p'] : ['y', 'b', 'l']); h.food = 70; h.joy = 70; h.clean = 80; h.energy = 80; h.growth = 0;
+          h.stage = 'chick'; h.sp = fairSp(p.hens, h.my ? ['g', 'p', 'c', 'n'] : ['y', 'b', 'l', 'd', 'f']); h.food = 70; h.joy = 70; h.clean = 80; h.energy = 80; h.growth = 0;
           p.log.unshift({ n: h.name, a: '孵化了！🐣（' + SP_NAME[h.sp] + '）', t: now });
         }
         p.log = p.log.slice(0, 12);
